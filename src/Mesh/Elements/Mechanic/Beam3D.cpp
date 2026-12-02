@@ -220,16 +220,31 @@ namespace fea
 				const math::Vec3 fs(data.m_ss.data() + 0);
 				const math::Vec3 ms(data.m_ss.data() + 3);
 				const math::Mat3 Fs = math::ASO3(tr).jacobian_inverse_gradient(fs, false);
+				//data
+				const math::Mat3 Fst = Fs.transpose();
+				const math::Mat3 Xr = data.m_xr.spin();
+				const math::Mat3 As = (Ji * fs).spin();
+				const math::Vec3 br = Fst * data.m_xr + ms;
+				const math::Mat3 Ps1 = math::ASO3(tr).jacobian_inverse_gradient(br, true);
+				const math::Mat3 Ps2 = math::ASO3(tr).jacobian_inverse_gradient(br, false);
+				const math::Mat3 Hs = math::ASO3(tr).jacobian_inverse_hessian(fs, data.m_xr);
 				//hessian
 				data.m_G.zeros();
 				data.m_G.span<3, 3>(0, 9) = -R1 * Fs * Ji * Rrt * T2 / m_Lr;
 				data.m_G.span<3, 3>(6, 9) = +R1 * Fs * Ji * Rrt * T2 / m_Lr;
-				data.m_G.span<3, 3>(9, 0) = -T2t * m_Rr * Jit * Fs.transpose() * R1t / m_Lr;
-				data.m_G.span<3, 3>(9, 6) = +T2t * m_Rr * Jit * Fs.transpose() * R1t / m_Lr;
-				data.m_G.span<3, 3>(0, 3) = +R1 * (Fs * Jit + (Ji * fs).spin()) * Rrt * T1 / m_Lr;
-				data.m_G.span<3, 3>(6, 3) = -R1 * (Fs * Jit + (Ji * fs).spin()) * Rrt * T1 / m_Lr;
-				data.m_G.span<3, 3>(3, 0) = +T1t * m_Rr * (Ji * Fs.transpose() - (Ji * fs).spin()) * R1t / m_Lr;
-				data.m_G.span<3, 3>(3, 6) = -T1t * m_Rr * (Ji * Fs.transpose() - (Ji * fs).spin()) * R1t / m_Lr;
+				data.m_G.span<3, 3>(9, 0) = -T2t * m_Rr * Jit * Fst * R1t / m_Lr;
+				data.m_G.span<3, 3>(9, 6) = +T2t * m_Rr * Jit * Fst * R1t / m_Lr;
+				data.m_G.span<3, 3>(0, 3) = +R1 * (Fs * Jit + As) * Rrt * T1 / m_Lr;
+				data.m_G.span<3, 3>(6, 3) = -R1 * (Fs * Jit + As) * Rrt * T1 / m_Lr;
+				data.m_G.span<3, 3>(3, 0) = +T1t * m_Rr * (Ji * Fst - As) * R1t / m_Lr;
+				data.m_G.span<3, 3>(3, 6) = -T1t * m_Rr * (Ji * Fst - As) * R1t / m_Lr;
+				data.m_G.span<3, 3>(9, 9) = +T2t * m_Rr * (Ps1 * Ji + Jit * Hs * Ji) * Rrt * T2 / m_Lr;
+				data.m_G.span<3, 3>(3, 9) = -T1t * m_Rr * (Xr * Fs * Ji + Ps2 * Ji + Ji * Hs * Ji) * Rrt * T2 / m_Lr;
+				data.m_G.span<3, 3>(9, 3) = -T2t * m_Rr * (Ps1 * Jit + Jit * Hs * Jit - Jit * Fst * Xr) * Rrt * T1 / m_Lr;
+				data.m_G.span<3, 3>(3, 3) = +T1t * m_Rr * (As * Xr + Xr * Fs * Jit + Ps2 * Jit + Ji * Hs * Jit - Ji * Fst * Xr) * Rrt * T1 / m_Lr;
+				//rotation
+				data.m_G.span<3, 3>(9, 9) += node(1)->rotation_aso3().jacobian_gradient(m_Rr * Jit * br) / m_Lr;
+				data.m_G.span<3, 3>(3, 3) += node(0)->rotation_aso3().jacobian_gradient(m_Rr * (As * data.m_xr - Ji * br)) / m_Lr;
 			}
 			void Beam3D::compute_strains_gradient(Data& data)
 			{

@@ -13,7 +13,7 @@ int main(void)
 {
 	try
 	{
-		test::beam3D::inelastic::cantilever_force();
+		test::beam3D::elastic::dome_framed();
 	}
 	catch(const std::exception& exception)
 	{
