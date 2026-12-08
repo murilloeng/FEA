@@ -14,6 +14,8 @@
 //Canvas
 #include "Canvas/inc/API/Loader.hpp"
 
+static const char command[] = "ffmpeg -y -f rawvideo -loglevel error -pixel_format rgba -video_size %dx%d -framerate 60 -i - -vf vflip -c:v libx264 -preset medium -crf 18 -pix_fmt yuv444p video.mp4";
+
 namespace fea
 {
 	namespace draw
@@ -216,26 +218,17 @@ namespace fea
 		void Engine::update_recording(GLFWwindow* window)
 		{
 			//data
+			char buffer[512];
 			int32_t width, height;
+			glReadBuffer(GL_BACK);
+			glPixelStorei(GL_PACK_ALIGNMENT, 1);
 			glfwGetFramebufferSize(window, &width, &height);
 			Engine *engine = (Engine*) glfwGetWindowUserPointer(window);
 			const uint32_t ns = engine->m_model->analysis()->solver()->draw_steps();
+			//command
+			sprintf(buffer, command, width, height);
 			//stream
-			const std::string command =
-				"ffmpeg -y "
-				"-f rawvideo "
-				"-loglevel error "
-				"-pixel_format rgba "
-				"-video_size " + std::to_string(width) + "x" + std::to_string(height) + " "
-				"-framerate 60 "
-				"-i - "
-				"-vf vflip "
-				"-c:v libx264 "
-				"-preset medium "
-				"-crf 18 "
-				"-pix_fmt yuv444p "
-				"video.mp4";
-			FILE* stream = popen(command.c_str(), "w");
+			FILE* stream = popen(buffer, "w");
 			uint8_t* pixels = new uint8_t[4 * width * height];
 			//steps
 			engine->m_playing = false;
@@ -244,9 +237,9 @@ namespace fea
 				engine->m_draw->step(i);
 				engine->m_scene->update();
 				engine->m_scene->draw();
-				glfwSwapBuffers(window);
 				glReadPixels(0, 0, width, height, GL_RGBA, GL_UNSIGNED_BYTE, pixels);
 				fwrite(pixels, sizeof(uint8_t), 4 * width * height, stream);
+				glfwSwapBuffers(window);
 			}
 			//close
 			pclose(stream);
