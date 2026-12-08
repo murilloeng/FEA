@@ -1,3 +1,6 @@
+//std
+#include <stdexcept>
+
 //FEA
 #include "FEA/inc/Model.hpp"
 
@@ -18,12 +21,23 @@ namespace fea
 		//solve
 		void StaticLinear::solve(void)
 		{
-			// //assemble
-			// m_analysis->model()->compute();
-			// m_analysis->assembler()->assemble_stiffness(m_K);
-			// m_analysis->assembler()->assemble_reference_force(m_fe);
-			// //solve
-			// math::solvers::Solver::solve(m_K, m_fe, m_x_new);
+			//data
+			m_p_new = 1;
+			m_analysis->assembler()->request().m_U = true;
+			m_analysis->assembler()->request().m_V = true;
+			m_analysis->assembler()->request().m_K = true;
+			m_analysis->assembler()->request().m_f = true;
+			//residue
+			reset(), m_analysis->assembler()->assemble();
+			for(uint32_t i = 0; i < m_size; i++) m_r[i] = m_fe[i] + m_fd[i] - m_fi[i];
+			//solve
+			if(!(m_status = math::solvers::Solver::solve(m_K, m_r, m_dx)))
+			{
+				throw std::runtime_error("Error: Static Linear solver failed to solve the linear system!");
+			}
+			for(uint32_t i = 0; i < m_size; i++) m_x_new[i] = m_x_old[i] + m_dx[i];
+			//print
+			print();
 		}
 
 		//data
@@ -33,7 +47,11 @@ namespace fea
 		}
 		uint32_t StaticLinear::forces_set(void) const
 		{
-			return 1 << uint32_t(math::solvers::Solver::Force::fe);
+			return 
+				1 << uint32_t(math::solvers::Solver::Force::r)|
+				1 << uint32_t(math::solvers::Solver::Force::fi)|
+				1 << uint32_t(math::solvers::Solver::Force::fe)|
+				1 << uint32_t(math::solvers::Solver::Force::fd);
 		}
 		uint32_t StaticLinear::energies_set(void) const
 		{
@@ -81,7 +99,7 @@ namespace fea
 		void StaticLinear::draw_rotations(float* rotations_data, float scale) const
 		{
 			//data
-			Solver::draw_positions(rotations_data, scale);
+			Solver::draw_rotations(rotations_data, scale);
 			const uint32_t nu = m_analysis->assembler()->dof_unknow();
 			const uint32_t nn = m_analysis->model()->mesh()->nodes().size();
 			//positions
@@ -94,7 +112,7 @@ namespace fea
 				for(uint32_t i = 0; i < 3; i++)
 				{
 					rotations_data[3 * nn + 3 * index + i] = 0;
-					if(node->dof_set() & 1 << uint32_t(fea::mesh::nodes::DOF(i)))
+					if(node->dof_set() & 1 << uint32_t(fea::mesh::nodes::DOF(i + 3)))
 					{
 						const uint32_t dof_index = node->dof_index(fea::mesh::nodes::DOF(i + 3));
 						rotations_data[3 * nn + 3 * index + i] += 
