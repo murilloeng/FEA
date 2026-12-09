@@ -192,12 +192,10 @@ namespace fea
 				const math::Vec3 r1 = (math::ASO3(-t0 / 2).exp().matrix() * math::ASO3(t0).jacobian().transpose() * e1).unit();
 				//triad
 				const math::Vec3 s3 = m_major_axis;
-				const math::Vec3 s2 = s3.cross(s1);
 				const math::Vec3 r3 = (e3 - r1.inner(e3) * r1).unit();
-				const math::Vec3 r2 = r3.cross(r1);
-				const math::Mat3 Sm = {{s1[0], s2[0], s3[0]}, {s1[1], s2[1], s3[1]}, {s1[2], s2[2], s3[2]}};
-				const math::Mat3 Rm = {{r1[0], r2[0], r3[0]}, {r1[1], r2[1], r3[1]}, {r1[2], r2[2], r3[2]}};
 				//rotations
+				const math::Mat3 Sm = {s1, s3.cross(s1), s3};
+				const math::Mat3 Rm = {r1, r3.cross(r1), r3};
 				m_Rr1 = Sm * Rm.transpose() * math::ASO3(-t0 / 2).exp().matrix();
 				m_Rr2 = Sm * Rm.transpose() * math::ASO3(+t0 / 2).exp().matrix();
 				//stiffness
