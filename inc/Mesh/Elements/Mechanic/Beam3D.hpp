@@ -47,8 +47,7 @@ namespace fea
 				uint32_t dof_set(uint32_t) const override;
 
 				//draw
-				void draw_setup(draw::Data&) const override;
-				void draw_update(draw::Data&) const override;
+				void draw_frames(const draw::Data&, math::Vec3*, math::Mat3*) const override;
 
 				//analysis
 				void check(void) override;

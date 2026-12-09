@@ -55,6 +55,7 @@ namespace fea
 			//update
 			static void update_nodes(GLFWwindow*);
 			static void update_loads(GLFWwindow*);
+			static void update_volume(GLFWwindow*);
 			static void update_playing(GLFWwindow*);
 			static void update_elements(GLFWwindow*);
 			static void update_supports(GLFWwindow*);

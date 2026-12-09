@@ -252,45 +252,35 @@ namespace fea
 			}
 
 			//draw
-			void Beam2D::draw_setup(draw::Data& data) const
-			{
-				data.m_counter_edges += 2 * m_draw_mesh;
-				data.m_counter_vertices += m_draw_mesh + 1;
-			}
-			void Beam2D::draw_update(draw::Data& data) const
+			void Beam2D::draw_frames(const draw::Data& data, math::Vec3* positions, math::Mat3* rotations) const
 			{
 				//data
 				const double* z1 = node(0)->position();
 				const double* z2 = node(1)->position();
 				const uint32_t nn = m_mesh->nodes().size();
-				uint32_t* ibo_ptr = data.m_ibo.data() + data.m_counter_dots + data.m_index_edges;
-				const float t0 = 2 * asin(m_curvature * hypot(z2[0] - z1[0], z2[1] - z1[1]) / 2);
-				const float t1 = data.m_rotations_data[3 * nn * data.m_step + 3 * m_nodes[0] + 2];
-				const float t2 = data.m_rotations_data[3 * nn * data.m_step + 3 * m_nodes[1] + 2];
-				const canvas::vec2 x1 = data.m_positions_data + 3 * nn * data.m_step + 3 * m_nodes[0];
-				const canvas::vec2 x2 = data.m_positions_data + 3 * nn * data.m_step + 3 * m_nodes[1];
-				canvas::vertices::Model3D* vbo_ptr = (canvas::vertices::Model3D*) data.m_vbo.data() + data.m_index_vertices;
-				//ibo data
-				for(uint32_t i = 0; i < m_draw_mesh; i++)
-				{
-					ibo_ptr[2 * i + 0] = data.m_index_vertices + i + 0;
-					ibo_ptr[2 * i + 1] = data.m_index_vertices + i + 1;
-				}
-				//vbo data
-				const float tr = t0 + t2 - t1;
+				const float* p1 = data.m_positions_data + 3 * nn * data.m_step + 3 * m_nodes[0];
+				const float* p2 = data.m_positions_data + 3 * nn * data.m_step + 3 * m_nodes[1];
+				const double t0 = 2 * asin(m_curvature * hypot(z2[0] - z1[0], z2[1] - z1[1]) / 2);
+				const double t1 = data.m_rotations_data[3 * nn * data.m_step + 3 * m_nodes[0] + 2];
+				const double t2 = data.m_rotations_data[3 * nn * data.m_step + 3 * m_nodes[1] + 2];
+				//kinematics
+				const double tr = t0 + t2 - t1;
+				const math::Vec3 x1(p1[0], p1[1], p1[2]);
+				const math::Vec3 x2(p2[0], p2[1], p2[2]);
+				//frames
+				const math::Vec3 xm = (x1 + x2) / 2;
+				const math::Vec3 dx = (x2 - x1) / 2;
 				for(uint32_t i = 0; i <= m_draw_mesh; i++)
 				{
 					//data
-					const float s = float(i) / m_draw_mesh;
-					const float fc = fabs(1 - cos(tr)) > 1e-5 ? (cos((1 - s) * tr) - cos(s * tr)) / (1 - cos(tr)) : 2 * s - 1;
-					const float fs = fabs(1 - cos(tr)) > 1e-5 ? (sin(tr) - sin((1 - s) * tr) - sin(s * tr)) / (1 - cos(tr)) : 0;
-					//vbo data
-					vbo_ptr[i].m_color = data.m_colors.elements();
-					vbo_ptr[i].m_position = (x1 + x2) / 2 + canvas::mat2{fc, fs, -fs, fc} * (x2 - x1) / 2;
+					const double s = double(i) / m_draw_mesh;
+					const double q = m_qr - t0 / 2 + t1 + s * tr;
+					const double fc = fabs(1 - cos(tr)) > 1e-5 ? (cos((1 - s) * tr) - cos(s * tr)) / (1 - cos(tr)) : 2 * s - 1;
+					const double fs = fabs(1 - cos(tr)) > 1e-5 ? (sin(tr) - sin((1 - s) * tr) - sin(s * tr)) / (1 - cos(tr)) : 0;
+					//frames
+					positions[i] = xm + math::Vec3(fc * dx[0] - fs * dx[1], fs * dx[0] + fc * dx[1], 0);
+					rotations[i] = {math::Vec3(cos(q), sin(q), 0), math::Vec3(-sin(q), cos(q), 0), math::Vec3(0, 0, 1)};
 				}
-				//update
-				data.m_index_edges += 2 * m_draw_mesh;
-				data.m_index_vertices += m_draw_mesh + 1;
 			}
 		}
 	}

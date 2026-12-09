@@ -14,7 +14,7 @@ int main(void)
 	try
 	{
 		//test
-		test::beam3D::elastic::deployable_ring();
+		test::beam3D::elastic::cantilever_right_angle();
 	}
 	catch(const std::exception& exception)
 	{

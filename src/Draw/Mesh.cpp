@@ -93,7 +93,7 @@ namespace fea
 		{
 			//data
 			Data data = {
-				m_draw->m_step, m_draw->m_colors,
+				m_draw->m_step, m_draw->m_what, m_draw->m_colors,
 				m_index_dots, m_index_edges, m_index_faces, m_index_vertices,
 				m_counter_dots, m_counter_edges, m_counter_faces, m_counter_vertices,
 				m_ibo, m_vbo, m_draw->m_positions_data, m_draw->m_rotations_data
@@ -108,7 +108,7 @@ namespace fea
 		{
 			//data
 			Data data = {
-				m_draw->m_step, m_draw->m_colors,
+				m_draw->m_step, m_draw->m_what, m_draw->m_colors,
 				m_index_dots, m_index_edges, m_index_faces, m_index_vertices,
 				m_counter_dots, m_counter_edges, m_counter_faces, m_counter_vertices,
 				m_ibo, m_vbo, m_draw->m_positions_data, m_draw->m_rotations_data
@@ -142,7 +142,7 @@ namespace fea
 		{
 			//data
 			Data data = {
-				m_draw->m_step, m_draw->m_colors,
+				m_draw->m_step, m_draw->m_what, m_draw->m_colors,
 				m_index_dots, m_index_edges, m_index_faces, m_index_vertices,
 				m_counter_dots, m_counter_edges, m_counter_faces, m_counter_vertices,
 				m_ibo, m_vbo, m_draw->m_positions_data, m_draw->m_rotations_data
@@ -157,7 +157,7 @@ namespace fea
 		{
 			//data
 			Data data = {
-				m_draw->m_step, m_draw->m_colors,
+				m_draw->m_step, m_draw->m_what, m_draw->m_colors,
 				m_index_dots, m_index_edges, m_index_faces, m_index_vertices,
 				m_counter_dots, m_counter_edges, m_counter_faces, m_counter_vertices,
 				m_ibo, m_vbo, m_draw->m_positions_data, m_draw->m_rotations_data

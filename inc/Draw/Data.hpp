@@ -4,6 +4,7 @@
 #include <cstdint>
 
 //FEA
+#include "FEA/inc/Draw/What.hpp"
 #include "FEA/inc/Draw/Colors.hpp"
 
 //Canvas
@@ -17,6 +18,7 @@ namespace fea
 		struct Data
 		{
 			uint32_t m_step;
+			const What& m_what;
 			const Colors& m_colors;
 
 			uint32_t& m_index_dots;

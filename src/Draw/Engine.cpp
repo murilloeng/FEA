@@ -188,6 +188,16 @@ namespace fea
 			engine->m_scene->setup();
 			engine->m_scene->update();
 		}
+		void Engine::update_volume(GLFWwindow* window)
+		{
+			//data
+			Engine *engine = (Engine*) glfwGetWindowUserPointer(window);
+			//volume
+			engine->m_draw->what().volume(!engine->m_draw->what().volume());
+			//update
+			engine->m_scene->setup();
+			engine->m_scene->update();
+		}
 		void Engine::update_playing(GLFWwindow* window)
 		{
 			//data
@@ -395,6 +405,7 @@ namespace fea
 			else if(shift && key == GLFW_KEY_L) update_loads(window);
 			else if(shift && key == GLFW_KEY_E) update_elements(window);
 			else if(shift && key == GLFW_KEY_S) update_supports(window);
+			else if(shift && key == GLFW_KEY_V) update_volume(window);
 			//recording
 			else if(shift && key == GLFW_KEY_R) update_recording(window);
 			//step

@@ -7,7 +7,7 @@ namespace fea
 	{
 		//constructors
 		What::What(void) : 
-			m_nodes{true}, m_loads{true}, m_graph{false}, m_joints{true}, m_volume{true}, m_points{true},
+			m_nodes{true}, m_loads{true}, m_graph{false}, m_joints{true}, m_volume{false}, m_points{true},
 			m_curves{true}, m_elements{true}, m_supports{true}, m_surfaces{true}, m_deformed{true}, m_load_case{0}
 		{
 			return;
