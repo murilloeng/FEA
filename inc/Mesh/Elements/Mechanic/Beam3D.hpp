@@ -43,6 +43,10 @@ namespace fea
 				uint32_t stress_set(void) const override;
 				uint32_t dof_set(uint32_t) const override;
 
+				//draw
+				void draw_setup(draw::Data&) const override;
+				void draw_update(draw::Data&) const override;
+
 				//analysis
 				void check(void) override;
 				void setup(void) override;

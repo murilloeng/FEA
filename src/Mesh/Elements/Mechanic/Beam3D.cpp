@@ -6,12 +6,19 @@
 #include "Math/inc/Groups/GSO3.hpp"
 #include "Math/inc/Miscellaneous/rotations.hpp"
 
+//Canvas
+#include "Canvas/inc/Math/vec3.hpp"
+#include "Canvas/inc/Vertices/Model3D.hpp"
+
 //Materials
 #include "Materials/inc/Mechanic/Stress.hpp"
 #include "Materials/inc/Mechanic/Uniaxial.hpp"
 #include "Materials/inc/Mechanic/Multiaxial.hpp"
 
 //FEA
+#include "FEA/inc/Draw/Data.hpp"
+
+#include "FEA/inc/Mesh/Mesh.hpp"
 #include "FEA/inc/Mesh/Nodes/DOF.hpp"
 #include "FEA/inc/Mesh/Nodes/Node.hpp"
 #include "FEA/inc/Analysis/Assembler/Data.hpp"
@@ -62,6 +69,50 @@ namespace fea
 					1 << uint32_t(nodes::DOF::Translation_1)|
 					1 << uint32_t(nodes::DOF::Translation_2)|
 					1 << uint32_t(nodes::DOF::Translation_3);
+			}
+
+			//draw
+			void Beam3D::draw_setup(draw::Data& data) const
+			{
+				data.m_counter_edges += 2 * m_draw_mesh;
+				data.m_counter_vertices += m_draw_mesh + 1;
+			}
+			void Beam3D::draw_update(draw::Data& data) const
+			{
+				//data
+				const uint32_t nn = m_mesh->nodes().size();
+				const float* r1 = data.m_rotations_data + 3 * nn * data.m_step + 3 * m_nodes[0];
+				const float* r2 = data.m_rotations_data + 3 * nn * data.m_step + 3 * m_nodes[1];
+				const float* p1 = data.m_positions_data + 3 * nn * data.m_step + 3 * m_nodes[0];
+				const float* p2 = data.m_positions_data + 3 * nn * data.m_step + 3 * m_nodes[1];
+				uint32_t* ibo_ptr = data.m_ibo.data() + data.m_counter_dots + data.m_index_edges;
+				canvas::vertices::Model3D* vbo_ptr = (canvas::vertices::Model3D*) data.m_vbo.data() + data.m_index_vertices;
+				//kinematics
+				const math::Vec3 x1(p1[0], p1[1], p1[2]);
+				const math::Vec3 x2(p2[0], p2[1], p2[2]);
+				const math::GSO3 q1 = math::ASO3(r1[0], r1[1], r1[2]).exp();
+				const math::GSO3 q2 = math::ASO3(r2[0], r2[1], r2[2]).exp();
+				const math::Vec3 tr = (q2 * q1.inverse()).log().vector();
+				const math::Vec3 vr = math::ASO3(tr).jacobian_inverse().transpose() * (x2 - x1);
+				//ibo data
+				for(uint32_t i = 0; i < m_draw_mesh; i++)
+				{
+					ibo_ptr[2 * i + 0] = data.m_index_vertices + i + 0;
+					ibo_ptr[2 * i + 1] = data.m_index_vertices + i + 1;
+				}
+				//vbo data
+				for(uint32_t i = 0; i <= m_draw_mesh; i++)
+				{
+					//data
+					const double s = double(i) / m_draw_mesh;
+					const math::Vec3 xs = x1 + s * math::ASO3(s * tr).jacobian().transpose() * vr;
+					//vbo data
+					vbo_ptr[i].m_color = data.m_colors.elements();
+					vbo_ptr[i].m_position = canvas::vec3(float(xs[0]), float(xs[1]), float(xs[2]));
+				}
+				//update
+				data.m_index_edges += 2 * m_draw_mesh;
+				data.m_index_vertices += m_draw_mesh + 1;
 			}
 
 			//analysis
