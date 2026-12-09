@@ -61,6 +61,7 @@ void test::beam3D::elastic::deployable_ring(void)
 	{
 		const double t = 2 * M_PI * i / n + M_PI / n;
 		model.mesh()->create_element(fea::mesh::elements::Type::Beam3D, {i, (i + 1) % n});
+		((fea::mesh::elements::Beam3D*) model.mesh()->element(i))->curvature({0, 1 / r, 0});
 		((fea::mesh::elements::Beam3D*) model.mesh()->element(i))->major_axis() = {cos(t), sin(t), 0};
 	}
 	for(fea::mesh::elements::Element* element : model.mesh()->elements())

@@ -61,6 +61,7 @@ void test::beam3D::elastic::cantilever_arc(void)
 		model.mesh()->create_element(fea::mesh::elements::Type::Beam3D, {i, i + 1});
 		((fea::mesh::elements::Beam3D*) model.mesh()->element(i))->section(&section);
 		((fea::mesh::elements::Beam3D*) model.mesh()->element(i))->material(&material);
+		((fea::mesh::elements::Beam3D*) model.mesh()->element(i))->curvature({0, 0, 1 / R});
 	}
 	//supports
 	model.boundary()->create_support(0, dof::Rotation_1);

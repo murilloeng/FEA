@@ -38,6 +38,9 @@ namespace fea
 				math::Vec3& major_axis(void);
 				const math::Vec3& major_axis(void) const;
 
+				const math::Vec3& curvature(void) const;
+				const math::Vec3& curvature(const math::Vec3&);
+
 			private:
 				//data
 				uint32_t stress_set(void) const override;
@@ -55,13 +58,15 @@ namespace fea
 				//compute
 				void compute_shear(Data&);
 				void compute_section(Data&);
+				void compute_strains(Data&);
 				void compute_strains_hessian(Data&);
 				void compute_strains_gradient(Data&);
 
 				//data
-				math::Mat3 m_Rr;
 				math::Mat6 m_Ks;
+				math::Vec3 m_curvature;
 				math::Vec3 m_major_axis;
+				math::Mat3 m_Rr1, m_Rr2;
 
 				//friends
 				friend class fea::mesh::Mesh;

@@ -30,6 +30,23 @@ static const fea::mesh::nodes::DOF du1 = fea::mesh::nodes::DOF::Translation_1;
 static const fea::mesh::nodes::DOF du2 = fea::mesh::nodes::DOF::Translation_2;
 static const fea::mesh::nodes::DOF du3 = fea::mesh::nodes::DOF::Translation_3;
 
+static bool arc_length(double& L, const math::Vec3& curvature)
+{
+	const double Lc = L;
+	const math::Vec3 e1(1, 0, 0);
+	for(uint32_t i = 0; i < 100; i++)
+	{
+		const double Ln = Lc / (math::ASO3(L * curvature).jacobian().transpose() * e1).norm();
+		if(fabs(Ln - L) < 1.00e-12 * Lc)
+		{
+			L = Ln;
+			return true;
+		}
+		L = Ln;
+	}
+	return false;
+}
+
 namespace fea
 {
 	namespace mesh
@@ -37,7 +54,7 @@ namespace fea
 		namespace elements
 		{
 			//constructor
-			Beam3D::Beam3D(void) : m_major_axis{0, 0, 1}
+			Beam3D::Beam3D(void) : m_curvature{0, 0, 0}, m_major_axis{0, 0, 1}
 			{
 				m_quadrature.order(1);
 			}
@@ -50,6 +67,15 @@ namespace fea
 			const math::Vec3& Beam3D::major_axis(void) const
 			{
 				return m_major_axis;
+			}
+
+			const math::Vec3& Beam3D::curvature(void) const
+			{
+				return m_curvature;
+			}
+			const math::Vec3& Beam3D::curvature(const math::Vec3& curvature)
+			{
+				return m_curvature = curvature;
 			}
 
 			uint32_t Beam3D::stress_set(void) const
@@ -88,11 +114,13 @@ namespace fea
 				uint32_t* ibo_ptr = data.m_ibo.data() + data.m_counter_dots + data.m_index_edges;
 				canvas::vertices::Model3D* vbo_ptr = (canvas::vertices::Model3D*) data.m_vbo.data() + data.m_index_vertices;
 				//kinematics
+				const math::Vec3 k0 = m_curvature;
 				const math::Vec3 x1(p1[0], p1[1], p1[2]);
 				const math::Vec3 x2(p2[0], p2[1], p2[2]);
+				const math::GSO3 q0 = math::ASO3(m_Lr * m_Rr1 * k0).exp();
 				const math::GSO3 q1 = math::ASO3(r1[0], r1[1], r1[2]).exp();
 				const math::GSO3 q2 = math::ASO3(r2[0], r2[1], r2[2]).exp();
-				const math::Vec3 tr = (q2 * q1.inverse()).log().vector();
+				const math::Vec3 tr = (q2 * q0 * q1.inverse()).log().vector();
 				const math::Vec3 vr = math::ASO3(tr).jacobian_inverse().transpose() * (x2 - x1);
 				//ibo data
 				for(uint32_t i = 0; i < m_draw_mesh; i++)
@@ -137,6 +165,8 @@ namespace fea
 			void Beam3D::setup(void)
 			{
 				//data
+				const math::Vec3 e1(1, 0, 0);
+				const math::Vec3 e3(0, 0, 1);
 				const double A = m_section->area();
 				const double I2 = m_section->inertia(0);
 				const double I3 = m_section->inertia(1);
@@ -149,13 +179,27 @@ namespace fea
 				Beam::setup();
 				const math::Vec3 z1(node(0)->position());
 				const math::Vec3 z2(node(1)->position());
+				//arc length
+				const double Lc = m_Lr;
+				if(!arc_length(m_Lr, m_curvature))
+				{
+					throw std::runtime_error("Error: Beam3D element initial curvature is incompatible with nodes distance!");
+				}
 				//axis
-				const math::Vec3 s1 = (z2 - z1) / m_Lr;
+				const math::Vec3 s1 = (z2 - z1) / Lc;
+				const math::Vec3 t0 = m_Lr * m_curvature;
 				m_major_axis = (m_major_axis - s1.inner(m_major_axis) * s1).unit();
+				const math::Vec3 r1 = (math::ASO3(-t0 / 2).exp().matrix() * math::ASO3(t0).jacobian().transpose() * e1).unit();
 				//triad
 				const math::Vec3 s3 = m_major_axis;
 				const math::Vec3 s2 = s3.cross(s1);
-				m_Rr = {{s1[0], s2[0], s3[0]}, {s1[1], s2[1], s3[1]}, {s1[2], s2[2], s3[2]}};
+				const math::Vec3 r3 = (e3 - r1.inner(e3) * r1).unit();
+				const math::Vec3 r2 = r3.cross(r1);
+				const math::Mat3 Sm = {{s1[0], s2[0], s3[0]}, {s1[1], s2[1], s3[1]}, {s1[2], s2[2], s3[2]}};
+				const math::Mat3 Rm = {{r1[0], r2[0], r3[0]}, {r1[1], r2[1], r3[1]}, {r1[2], r2[2], r3[2]}};
+				//rotations
+				m_Rr1 = Sm * Rm.transpose() * math::ASO3(-t0 / 2).exp().matrix();
+				m_Rr2 = Sm * Rm.transpose() * math::ASO3(+t0 / 2).exp().matrix();
 				//stiffness
 				m_Ks.zeros();
 				m_Ks(0, 0) = E * A;
@@ -167,30 +211,8 @@ namespace fea
 			}
 			void Beam3D::compute(analysis::Data& assembler_data)
 			{
-				//data
 				Data data;
-				const math::Vec3 e1(1, 0, 0);
-				const math::Vec3 z1(node(0)->position());
-				const math::Vec3 z2(node(1)->position());
-				const math::GSO3 q1 = node(0)->rotation_gso3();
-				const math::GSO3 q2 = node(1)->rotation_gso3();
-				const math::Vec3 u1(node(0)->state(du1), node(0)->state(du2), node(0)->state(du3));
-				const math::Vec3 u2(node(1)->state(du1), node(1)->state(du2), node(1)->state(du3));
-				//kinematics
-				const math::Vec3 x1 = z1 + u1;
-				const math::Vec3 x2 = z2 + u2;
-				data.m_R1 = q1.matrix() * m_Rr;
-				data.m_tr = m_Rr.transpose() * (q1.inverse() * q2).log().vector();
-				//groups
-				data.m_xr = data.m_R1.transpose() * (x2 - x1);
-				data.m_T1 = node(0)->rotation_aso3().jacobian();
-				data.m_T2 = node(1)->rotation_aso3().jacobian();
-				data.m_Ji = math::ASO3(data.m_tr).jacobian_inverse();
-				data.m_Gi = math::ASO3(data.m_tr).jacobian_inverse_gradient(data.m_xr, true);
-				//strains
-				data.m_es.span<3, 1>(3, 0) = data.m_tr / m_Lr;
-				data.m_es.span<3, 1>(0, 0) = data.m_Ji.transpose() * data.m_xr / m_Lr - e1;
-				//compute
+				compute_strains(data);
 				if(assembler_data.m_request->m_U)
 				{
 					assembler_data.m_U = m_Lr * m_Ks.bilinear(data.m_es) / 2;
@@ -255,6 +277,32 @@ namespace fea
 					if(!m_shear) compute_shear(data);
 				}
 			}
+			void Beam3D::compute_strains(Data& data)
+			{
+				//data
+				const math::Vec3 e1(1, 0, 0);
+				const math::Vec3 z1(node(0)->position());
+				const math::Vec3 z2(node(1)->position());
+				const math::GSO3 q1 = node(0)->rotation_gso3();
+				const math::GSO3 q2 = node(1)->rotation_gso3();
+				const math::Vec3 u1(node(0)->state(du1), node(0)->state(du2), node(0)->state(du3));
+				const math::Vec3 u2(node(1)->state(du1), node(1)->state(du2), node(1)->state(du3));
+				//kinematics
+				const math::Vec3 x1 = z1 + u1;
+				const math::Vec3 x2 = z2 + u2;
+				const math::Vec3 t0 = m_Lr * m_curvature;
+				data.m_R1 = q1.matrix() * m_Rr1;
+				data.m_tr = (math::ASO3(m_Rr1.transpose() * (q1.inverse() * q2).log().vector()).exp() * math::ASO3(t0).exp()).log().vector();
+				//groups
+				data.m_xr = data.m_R1.transpose() * (x2 - x1);
+				data.m_T1 = node(0)->rotation_aso3().jacobian();
+				data.m_T2 = node(1)->rotation_aso3().jacobian();
+				data.m_Ji = math::ASO3(data.m_tr).jacobian_inverse();
+				data.m_Gi = math::ASO3(data.m_tr).jacobian_inverse_gradient(data.m_xr, true);
+				//strains
+				data.m_es.span<3, 1>(3, 0) = (data.m_tr - t0) / m_Lr;
+				data.m_es.span<3, 1>(0, 0) = data.m_Ji.transpose() * data.m_xr / m_Lr - e1;
+			}
 			void Beam3D::compute_strains_hessian(Data& data)
 			{
 				//data
@@ -267,7 +315,8 @@ namespace fea
 				const math::Mat3 T2t = T2.transpose();
 				const math::Mat3 Jit = Ji.transpose();
 				const math::Mat3 R1t = R1.transpose();
-				const math::Mat3 Rrt = m_Rr.transpose();
+				const math::Mat3 Rr1t = m_Rr1.transpose();
+				const math::Mat3 Rr2t = m_Rr2.transpose();
 				const math::Vec3 fs(data.m_ss.data() + 0);
 				const math::Vec3 ms(data.m_ss.data() + 3);
 				const math::Mat3 Fs = math::ASO3(tr).jacobian_inverse_gradient(fs, false);
@@ -281,21 +330,21 @@ namespace fea
 				const math::Mat3 Hs = math::ASO3(tr).jacobian_inverse_hessian(fs, data.m_xr);
 				//hessian
 				data.m_G.zeros();
-				data.m_G.span<3, 3>(0, 9) = -R1 * Fs * Ji * Rrt * T2 / m_Lr;
-				data.m_G.span<3, 3>(6, 9) = +R1 * Fs * Ji * Rrt * T2 / m_Lr;
-				data.m_G.span<3, 3>(9, 0) = -T2t * m_Rr * Jit * Fst * R1t / m_Lr;
-				data.m_G.span<3, 3>(9, 6) = +T2t * m_Rr * Jit * Fst * R1t / m_Lr;
-				data.m_G.span<3, 3>(0, 3) = +R1 * (Fs * Jit + As) * Rrt * T1 / m_Lr;
-				data.m_G.span<3, 3>(6, 3) = -R1 * (Fs * Jit + As) * Rrt * T1 / m_Lr;
-				data.m_G.span<3, 3>(3, 0) = +T1t * m_Rr * (Ji * Fst - As) * R1t / m_Lr;
-				data.m_G.span<3, 3>(3, 6) = -T1t * m_Rr * (Ji * Fst - As) * R1t / m_Lr;
-				data.m_G.span<3, 3>(9, 9) = +T2t * m_Rr * (Ps1 * Ji + Jit * Hs * Ji) * Rrt * T2 / m_Lr;
-				data.m_G.span<3, 3>(3, 9) = -T1t * m_Rr * (Xr * Fs * Ji + Ps2 * Ji + Ji * Hs * Ji) * Rrt * T2 / m_Lr;
-				data.m_G.span<3, 3>(9, 3) = -T2t * m_Rr * (Ps1 * Jit + Jit * Hs * Jit - Jit * Fst * Xr) * Rrt * T1 / m_Lr;
-				data.m_G.span<3, 3>(3, 3) = +T1t * m_Rr * (As * Xr + Xr * Fs * Jit + Ps2 * Jit + Ji * Hs * Jit - Ji * Fst * Xr) * Rrt * T1 / m_Lr;
+				data.m_G.span<3, 3>(0, 9) = -R1 * Fs * Ji * Rr2t * T2 / m_Lr;
+				data.m_G.span<3, 3>(6, 9) = +R1 * Fs * Ji * Rr2t * T2 / m_Lr;
+				data.m_G.span<3, 3>(9, 0) = -T2t * m_Rr2 * Jit * Fst * R1t / m_Lr;
+				data.m_G.span<3, 3>(9, 6) = +T2t * m_Rr2 * Jit * Fst * R1t / m_Lr;
+				data.m_G.span<3, 3>(0, 3) = +R1 * (Fs * Jit + As) * Rr1t * T1 / m_Lr;
+				data.m_G.span<3, 3>(6, 3) = -R1 * (Fs * Jit + As) * Rr1t * T1 / m_Lr;
+				data.m_G.span<3, 3>(3, 0) = +T1t * m_Rr1 * (Ji * Fst - As) * R1t / m_Lr;
+				data.m_G.span<3, 3>(3, 6) = -T1t * m_Rr1 * (Ji * Fst - As) * R1t / m_Lr;
+				data.m_G.span<3, 3>(9, 9) = +T2t * m_Rr2 * (Ps1 * Ji + Jit * Hs * Ji) * Rr2t * T2 / m_Lr;
+				data.m_G.span<3, 3>(3, 9) = -T1t * m_Rr1 * (Xr * Fs * Ji + Ps2 * Ji + Ji * Hs * Ji) * Rr2t * T2 / m_Lr;
+				data.m_G.span<3, 3>(9, 3) = -T2t * m_Rr2 * (Ps1 * Jit + Jit * Hs * Jit - Jit * Fst * Xr) * Rr1t * T1 / m_Lr;
+				data.m_G.span<3, 3>(3, 3) = +T1t * m_Rr1 * (As * Xr + Xr * Fs * Jit + Ps2 * Jit + Ji * Hs * Jit - Ji * Fst * Xr) * Rr1t * T1 / m_Lr;
 				//rotation
-				data.m_G.span<3, 3>(9, 9) += node(1)->rotation_aso3().jacobian_gradient(m_Rr * Jit * br) / m_Lr;
-				data.m_G.span<3, 3>(3, 3) += node(0)->rotation_aso3().jacobian_gradient(m_Rr * (As * data.m_xr - Ji * br)) / m_Lr;
+				data.m_G.span<3, 3>(9, 9) += node(1)->rotation_aso3().jacobian_gradient(m_Rr2 * Jit * br) / m_Lr;
+				data.m_G.span<3, 3>(3, 3) += node(0)->rotation_aso3().jacobian_gradient(m_Rr1 * (As * data.m_xr - Ji * br)) / m_Lr;
 			}
 			void Beam3D::compute_strains_gradient(Data& data)
 			{
@@ -305,17 +354,18 @@ namespace fea
 				const math::Mat3& T1 = data.m_T1;
 				const math::Mat3& T2 = data.m_T2;
 				const math::Mat3 Xr = data.m_xr.spin();
-				const math::Mat3 Rrt = m_Rr.transpose();
+				const math::Mat3 Rr1t = m_Rr1.transpose();
+				const math::Mat3 Rr2t = m_Rr2.transpose();
 				const math::Mat3 R1t = data.m_R1.transpose();
 				const math::Mat3 Jit = data.m_Ji.transpose();
 				//gradient
 				data.m_B.zeros();
 				data.m_B.span<3, 3>(0, 0) = -Jit * R1t / m_Lr;
 				data.m_B.span<3, 3>(0, 6) = +Jit * R1t / m_Lr;
-				data.m_B.span<3, 3>(3, 9) = +Ji * Rrt * T2 / m_Lr;
-				data.m_B.span<3, 3>(3, 3) = -Jit * Rrt * T1 / m_Lr;
-				data.m_B.span<3, 3>(0, 9) = +Gi * Ji * Rrt * T2 / m_Lr;
-				data.m_B.span<3, 3>(0, 3) = (Jit * Xr - Gi * Jit) * Rrt * T1 / m_Lr;
+				data.m_B.span<3, 3>(3, 9) = +Ji * Rr2t * T2 / m_Lr;
+				data.m_B.span<3, 3>(3, 3) = -Jit * Rr1t * T1 / m_Lr;
+				data.m_B.span<3, 3>(0, 9) = +Gi * Ji * Rr2t * T2 / m_Lr;
+				data.m_B.span<3, 3>(0, 3) = (Jit * Xr - Gi * Jit) * Rr1t * T1 / m_Lr;
 			}
 		}
 	}

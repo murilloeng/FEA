@@ -13,24 +13,8 @@ int main(void)
 {
 	try
 	{
-		//beam2D elastic
-		// test::beam2D::elastic::lee_frame();
-		test::beam2D::elastic::deep_arch();
-		// test::beam2D::elastic::euler_pinned();
-		// test::beam2D::elastic::square_frame();
-		// test::beam2D::elastic::euler_clamped();
-		// test::beam2D::elastic::pinched_ring();
-		// test::beam2D::elastic::diamond_frame();
-		// test::beam2D::elastic::euler_cantilever();
-		// test::beam2D::elastic::simply_supported();
-		// test::beam2D::elastic::cantilever_force();
-		// test::beam2D::elastic::cantilever_bending();
-		// test::beam2D::elastic::timoshenko_cantilever();
-		// //beam2D inelastic
-		// test::beam2D::inelastic::pinned_force();
-		// test::beam2D::inelastic::pinned_bending();
-		// test::beam2D::inelastic::cantilever_force();
-		// test::beam2D::inelastic::cantilever_bending();
+		//test
+		test::beam3D::elastic::deployable_ring();
 	}
 	catch(const std::exception& exception)
 	{
