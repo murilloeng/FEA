@@ -1,5 +1,4 @@
 //std
-#include <cmath>
 #include <vector>
 #include <stdexcept>
 
@@ -122,7 +121,7 @@ namespace fea
 				if(data.m_what.volume() && nl)
 				{
 					data.m_counter_edges += 4 * np;
-					data.m_counter_vertices += 2 * np * (m_draw_mesh + 3);
+					data.m_counter_vertices += 2 * np * (m_draw_mesh + 2);
 					data.m_counter_faces += 6 * np * m_draw_mesh + 6 * (np + 2 * nl - 4);
 				}
 				else
@@ -179,21 +178,11 @@ namespace fea
 				const uint32_t np = boundary.points().size() / 2;
 				const uint32_t nt = np + 2 * nl - 4;
 				const uint32_t vc = 2 * np * (nd + 1);
-				const uint32_t ve = 2 * np * (nd + 2);
-				const math::Vec3 light = math::Vec3(1, 2, 3).unit();
 				std::vector<uint32_t> triangles(3 * nt);
 				std::vector<canvas::vec2> vertices(np);
 				uint32_t* ibo_ptr_edges = data.m_ibo.data() + data.m_counter_dots + data.m_index_edges;
 				uint32_t* ibo_ptr_faces = data.m_ibo.data() + data.m_counter_dots + data.m_counter_edges + data.m_index_faces;
 				canvas::vertices::Model3D* vbo_ptr = (canvas::vertices::Model3D*) data.m_vbo.data() + data.m_index_vertices;
-				//shading
-				const auto shade = [&data, &light](const math::Vec3& normal)
-				{
-					canvas::Color color = data.m_colors.elements();
-					const float factor = float(0.3 + 0.6 * fabs(normal.inner(light)));
-					for(uint32_t i = 0; i < 3; i++) color[i] *= factor;
-					return color;
-				};
 				const auto position = [positions, rotations](uint32_t index, const double* point)
 				{
 					const math::Vec3 xp = positions[index] + rotations[index] * math::Vec3(0, point[0], point[1]);
@@ -215,14 +204,13 @@ namespace fea
 						const uint32_t k = boundary.offsets()[i] + j;
 						const double* p1 = boundary.point(i, j);
 						const double* p2 = boundary.point(i, (j + 1) % boundary.points(i));
-						const math::Vec3 normal = math::Vec3(0, p2[1] - p1[1], p1[0] - p2[0]).unit();
 						//vbo data
 						for(uint32_t s = 0; s <= nd; s++)
 						{
 							const uint32_t a = 2 * (np * s + k);
 							vbo_ptr[a + 0].m_position = position(s, p1);
 							vbo_ptr[a + 1].m_position = position(s, p2);
-							vbo_ptr[a + 0].m_color = vbo_ptr[a + 1].m_color = shade(rotations[s] * normal);
+							vbo_ptr[a + 0].m_color = vbo_ptr[a + 1].m_color = data.m_colors.elements();
 						}
 						//ibo data
 						for(uint32_t s = 0; s < nd; s++)
@@ -243,15 +231,12 @@ namespace fea
 				{
 					//data
 					const uint32_t s = c * nd;
-					const canvas::Color color = shade(rotations[s] * math::Vec3(1, 0, 0));
 					uint32_t* ibo_ptr = ibo_ptr_faces + 6 * np * nd + 3 * nt * c;
 					//vbo data
 					for(uint32_t k = 0; k < np; k++)
 					{
-						vbo_ptr[vc + np * c + k].m_color = color;
-						vbo_ptr[ve + np * c + k].m_color = data.m_colors.elements();
+						vbo_ptr[vc + np * c + k].m_color = data.m_colors.elements();
 						vbo_ptr[vc + np * c + k].m_position = position(s, boundary.points().data() + 2 * k);
-						vbo_ptr[ve + np * c + k].m_position = position(s, boundary.points().data() + 2 * k);
 					}
 					//ibo data
 					for(uint32_t t = 0; t < 3 * nt; t++)
@@ -264,14 +249,14 @@ namespace fea
 						{
 							const uint32_t k = boundary.offsets()[i] + j;
 							const uint32_t a = boundary.offsets()[i] + (j + 1) % boundary.points(i);
-							ibo_ptr_edges[2 * np * c + 2 * k + 0] = data.m_index_vertices + ve + np * c + k;
-							ibo_ptr_edges[2 * np * c + 2 * k + 1] = data.m_index_vertices + ve + np * c + a;
+							ibo_ptr_edges[2 * np * c + 2 * k + 0] = data.m_index_vertices + vc + np * c + k;
+							ibo_ptr_edges[2 * np * c + 2 * k + 1] = data.m_index_vertices + vc + np * c + a;
 						}
 					}
 				}
 				//update
 				data.m_index_edges += 4 * np;
-				data.m_index_vertices += 2 * np * (nd + 3);
+				data.m_index_vertices += 2 * np * (nd + 2);
 				data.m_index_faces += 6 * np * nd + 6 * nt;
 			}
 

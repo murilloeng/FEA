@@ -69,6 +69,7 @@ namespace fea
 			canvas::buffers::VAO m_vao;
 			canvas::buffers::VBO m_vbo;
 			canvas::shaders::Shader m_shader;
+			canvas::shaders::Shader m_shader_light;
 
 			//friends
 			friend class fea::draw::Draw;

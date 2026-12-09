@@ -14,7 +14,7 @@ int main(void)
 	try
 	{
 		//test
-		test::beam3D::elastic::cantilever_right_angle();
+		test::beam2D::inelastic::cantilever_bending();
 	}
 	catch(const std::exception& exception)
 	{

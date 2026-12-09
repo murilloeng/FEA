@@ -15,7 +15,7 @@ namespace fea
 	namespace draw
 	{
 		//constructor
-		Mesh::Mesh(const Draw* draw, const mesh::Mesh* mesh) : m_draw{draw}, m_mesh{mesh}, m_shader{"Model3D"}
+		Mesh::Mesh(const Draw* draw, const mesh::Mesh* mesh) : m_draw{draw}, m_mesh{mesh}, m_shader{"Model3D"}, m_shader_light{"Light"}
 		{
 			//vbo setup
 			m_vbo.vertex_size(sizeof(canvas::vertices::Model3D));
@@ -49,6 +49,7 @@ namespace fea
 			offset += m_counter_dots * sizeof(uint32_t);
 			glDrawElements(GL_LINES, m_counter_edges, GL_UNSIGNED_INT, (void*) uintptr_t(offset));
 			//draw faces
+			m_shader_light.bind();
 			offset += m_counter_edges * sizeof(uint32_t);
 			glDrawElements(GL_TRIANGLES, m_counter_faces, GL_UNSIGNED_INT, (void*) uintptr_t(offset));
 		}

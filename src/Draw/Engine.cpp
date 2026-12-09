@@ -13,6 +13,8 @@
 
 //Canvas
 #include "Canvas/inc/API/Loader.hpp"
+#include "Canvas/inc/Lights/Ambient.hpp"
+#include "Canvas/inc/Lights/Direction.hpp"
 
 static const char command[] = "ffmpeg -y -f rawvideo -loglevel error -pixel_format rgba -video_size %dx%d -framerate 60 -i - -vf vflip -c:v libx264 -preset medium -crf 18 -pix_fmt yuv444p video.mp4";
 
@@ -140,6 +142,14 @@ namespace fea
 			m_draw->compute_bounding_box_geometry();
 			//objects
 			m_scene->add_object(m_draw);
+			//lights
+			m_scene->light().add_direction();
+			m_scene->light().add_direction();
+			m_scene->light().ambient()->color({0.30f, 0.30f, 0.30f});
+			m_scene->light().direction(0)->color({0.60f, 0.60f, 0.60f});
+			m_scene->light().direction(1)->color({0.30f, 0.30f, 0.30f});
+			m_scene->light().direction(0)->direction({+1.00f, +2.00f, +3.00f});
+			m_scene->light().direction(1)->direction({-1.00f, -2.00f, -3.00f});
 			//camera
 			m_scene->setup();
 			m_scene->update();
