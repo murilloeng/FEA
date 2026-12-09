@@ -67,6 +67,7 @@ void test::beam2D::elastic::deep_arch(void)
 	for(uint32_t i = 0; i < ne; i++)
 	{
 		model.mesh()->create_element(fea::mesh::elements::Type::Beam2D, {i, i + 1});
+		((fea::mesh::elements::Beam2D*) model.mesh()->element(i))->curvature(-1 / R);
 		((fea::mesh::elements::Beam2D*) model.mesh()->element(i))->section(&section);
 		((fea::mesh::elements::Beam2D*) model.mesh()->element(i))->material(&material);
 	}

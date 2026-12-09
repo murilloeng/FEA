@@ -14,11 +14,11 @@ int main(void)
 	try
 	{
 		//beam2D elastic
-		test::beam2D::elastic::lee_frame();
-		// test::beam2D::elastic::deep_arch();
+		// test::beam2D::elastic::lee_frame();
+		test::beam2D::elastic::deep_arch();
 		// test::beam2D::elastic::euler_pinned();
 		// test::beam2D::elastic::square_frame();
-		test::beam2D::elastic::euler_clamped();
+		// test::beam2D::elastic::euler_clamped();
 		// test::beam2D::elastic::pinched_ring();
 		// test::beam2D::elastic::diamond_frame();
 		// test::beam2D::elastic::euler_cantilever();

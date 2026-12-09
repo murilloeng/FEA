@@ -37,12 +37,21 @@ namespace fea
 		namespace elements
 		{
 			//constructor
-			Beam2D::Beam2D(void)
+			Beam2D::Beam2D(void) : m_curvature{0}
 			{
 				m_quadrature.order(1);
 			}
 
 			//data
+			double Beam2D::curvature(void) const
+			{
+				return m_curvature;
+			}
+			double Beam2D::curvature(double curvature)
+			{
+				return m_curvature = curvature;
+			}
+
 			uint32_t Beam2D::stress_set(void) const
 			{
 				return m_shear ?
@@ -62,6 +71,12 @@ namespace fea
 			void Beam2D::check(void)
 			{
 				Beam::check();
+				const double* z1 = node(0)->position();
+				const double* z2 = node(1)->position();
+				if(fabs(m_curvature) * hypot(z2[0] - z1[0], z2[1] - z1[1]) >= 2)
+				{
+					throw std::runtime_error("Error: Beam2D element initial curvature is incompatible with nodes distance!");
+				}
 				if(m_material->inelastic() && m_shear && !dynamic_cast<const materials::Multiaxial*>(m_material))
 				{
 					throw std::runtime_error("Error: Beam2D element with shear in inelastic analysis requires a multiaxial material!");
@@ -78,6 +93,7 @@ namespace fea
 				const double* z1 = node(0)->position();
 				const double* z2 = node(1)->position();
 				m_qr = atan2(z2[1] - z1[1], z2[0] - z1[0]);
+				m_Lr = m_Lr / math::fn(asin(m_curvature * m_Lr / 2), 1);
 				//stiffness
 				const double p = 1.00e+03;
 				const double A = m_section->area();
@@ -157,12 +173,13 @@ namespace fea
 				const math::Vec2 u2 = {node(1)->state(du1), node(1)->state(du2)};
 				//kinematics
 				const double tr = t2 - t1;
+				const double t0 = m_curvature * m_Lr;
 				const double qn = m_qr + (t1 + t2) / 2;
-				const double h0 = 1 / math::fn(tr / 2, 1);
+				const double h0 = 1 / math::fn((t0 + tr) / 2, 1);
 				//kinematics
 				data.m_an = {+cos(qn), sin(qn)};
 				data.m_bn = {-sin(qn), cos(qn)};
-				data.m_xr = math::Vec2{cos(m_qr), sin(m_qr)} + (u2 - u1) / m_Lr;
+				data.m_xr = math::fn(t0 / 2, 1) * math::Vec2{cos(m_qr), sin(m_qr)} + (u2 - u1) / m_Lr;
 				//strains
 				data.m_es[2] = tr / m_Lr;
 				data.m_es[1] = h0 * data.m_xr.inner(data.m_bn);
@@ -175,15 +192,17 @@ namespace fea
 				const double t2 = node(1)->state(dt3);
 				//data
 				const double tr = t2 - t1;
-				const double f1 = math::fn(tr / 2, 1);
-				const double f2 = math::fn(tr / 2, 2);
-				const double f3 = math::fn(tr / 2, 3);
-				const double df1 = math::dfn(tr / 2, 1);
-				const double df2 = math::dfn(tr / 2, 2);
-				const double df3 = math::dfn(tr / 2, 3);
+				const double t0 = m_curvature * m_Lr;
+				const double tm = (t0 + tr) / 2;
+				const double f1 = math::fn(tm, 1);
+				const double f2 = math::fn(tm, 2);
+				const double f3 = math::fn(tm, 3);
+				const double df1 = math::dfn(tm, 1);
+				const double df2 = math::dfn(tm, 2);
+				const double df3 = math::dfn(tm, 3);
 				const double pr = data.m_xr.inner(data.m_an);
 				const double qr = data.m_xr.inner(data.m_bn);
-				const double fc = f3 - f2 + tr / 2 * (df3 - df2);
+				const double fc = f3 - f2 + tm * (df3 - df2);
 				const double ps = data.m_ss[0] * pr + data.m_ss[1] * qr;
 				const double qs = data.m_ss[0] * qr - data.m_ss[1] * pr;
 				const math::Vec2 as = data.m_ss[0] * data.m_an + data.m_ss[1] * data.m_bn;
@@ -209,10 +228,11 @@ namespace fea
 				const double t2 = node(1)->state(dt3);
 				//data
 				const double tr = t2 - t1;
-				const double f0 = math::fn(tr / 2, 1);
-				const double f1 = math::dfn(tr / 2, 1);
+				const double t0 = m_curvature * m_Lr;
 				const double pr = data.m_xr.inner(data.m_an);
 				const double qr = data.m_xr.inner(data.m_bn);
+				const double f0 = math::fn((t0 + tr) / 2, 1);
+				const double f1 = math::dfn((t0 + tr) / 2, 1);
 				//gradient
 				data.m_B.zeros();
 				data.m_B(2, 2) = -1 / m_Lr;
@@ -240,8 +260,11 @@ namespace fea
 			void Beam2D::draw_update(draw::Data& data) const
 			{
 				//data
+				const double* z1 = node(0)->position();
+				const double* z2 = node(1)->position();
 				const uint32_t nn = m_mesh->nodes().size();
 				uint32_t* ibo_ptr = data.m_ibo.data() + data.m_counter_dots + data.m_index_edges;
+				const float t0 = 2 * asin(m_curvature * hypot(z2[0] - z1[0], z2[1] - z1[1]) / 2);
 				const float t1 = data.m_rotations_data[3 * nn * data.m_step + 3 * m_nodes[0] + 2];
 				const float t2 = data.m_rotations_data[3 * nn * data.m_step + 3 * m_nodes[1] + 2];
 				const canvas::vec2 x1 = data.m_positions_data + 3 * nn * data.m_step + 3 * m_nodes[0];
@@ -254,7 +277,7 @@ namespace fea
 					ibo_ptr[2 * i + 1] = data.m_index_vertices + i + 1;
 				}
 				//vbo data
-				const float tr = t2 - t1;
+				const float tr = t0 + t2 - t1;
 				for(uint32_t i = 0; i <= m_draw_mesh; i++)
 				{
 					//data

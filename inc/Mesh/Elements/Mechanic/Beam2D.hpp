@@ -33,6 +33,12 @@ namespace fea
 					math::Vec2 m_ep, m_sp, m_xr, m_an, m_bn;
 				};
 
+			public:
+				//data
+				double curvature(double);
+				double curvature(void) const;
+
+			private:
 				//data
 				uint32_t stress_set(void) const override;
 				uint32_t dof_set(uint32_t) const override;
@@ -56,6 +62,7 @@ namespace fea
 				//data
 				double m_qr;
 				math::Mat3 m_Ks;
+				double m_curvature;
 
 				//friends
 				friend class fea::mesh::Mesh;

@@ -66,6 +66,7 @@ void test::beam2D::elastic::pinched_ring(void)
 	}
 	for(fea::mesh::elements::Element* element : model.mesh()->elements())
 	{
+		((fea::mesh::elements::Beam2D*) element)->curvature(1 / R);
 		((fea::mesh::elements::Beam2D*) element)->section(&section);
 		((fea::mesh::elements::Beam2D*) element)->material(&material);
 	}
