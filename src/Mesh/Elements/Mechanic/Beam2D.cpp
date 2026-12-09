@@ -2,6 +2,9 @@
 #include <cmath>
 #include <stdexcept>
 
+//Math
+#include "Math/inc/Miscellaneous/rotations.hpp"
+
 //Canvas
 #include "Canvas/inc/Math/vec2.hpp"
 #include "Canvas/inc/Math/mat2.hpp"
@@ -86,71 +89,37 @@ namespace fea
 			}
 			void Beam2D::compute(analysis::Data& assembler_data)
 			{
-				//data
 				Data data;
-				const double t1 = node(0)->state(dt3);
-				const double t2 = node(1)->state(dt3);
-				const math::Vec2 u1 = {node(0)->state(du1), node(0)->state(du2)};
-				const math::Vec2 u2 = {node(1)->state(du1), node(1)->state(du2)};
-				//compute
-				data.m_a0 = {cos(m_qr), sin(m_qr)};
-				const double qn = m_qr + (t1 + t2) / 2;
-				const double cn = cos(qn), sn = sin(qn);
-				const math::Vec2 dx = data.m_a0 + (u2 - u1) / m_Lr;
-				//strains
-				data.m_an = {cn, sn};
-				data.m_bn = {-sn, cn};
-				data.m_es[2] = (t2 - t1) / m_Lr;
-				data.m_es[1] = dx.inner(data.m_bn);
-				data.m_es[0] = dx.inner(data.m_an) - 1;
-				//compute
-				compute_N(data);
-				compute_L(data);
-				compute_ss(data);
+				compute_strains(data);
 				if(assembler_data.m_request->m_U)
 				{
 					assembler_data.m_U = m_Lr * m_Ks.bilinear(data.m_es) / 2;
 				}
-				if(assembler_data.m_request->m_f)
+				if(assembler_data.m_request->m_f || assembler_data.m_request->m_K)
 				{
-					data.m_fe = m_Lr * data.m_N.transpose() * data.m_L.transpose() * data.m_ss;
-					data.m_fe.write(assembler_data.m_f);
+					compute_section(data);
+					compute_strains_gradient(data);
 				}
 				if(assembler_data.m_request->m_K)
 				{
-					compute_dL(data);
-					data.m_Ke = m_Lr * data.m_N.transpose() * (data.m_L.transpose() * data.m_Ks * data.m_L + data.m_dL) * data.m_N;
-					data.m_Ke.write(assembler_data.m_K);
+					compute_strains_hessian(data);
+					(m_Lr * (data.m_B.transpose() * data.m_Ks * data.m_B + data.m_G)).write(assembler_data.m_K);
+				}
+				if(assembler_data.m_request->m_f)
+				{
+					(m_Lr * data.m_B.transpose() * data.m_ss).write(assembler_data.m_f);
 				}
 			}
 
-			void Beam2D::compute_N(Data& data) const
+			//compute
+			void Beam2D::compute_shear(Data& data)
 			{
-				data.m_N.zeros();
-				data.m_N(2, 2) = 1.0 / 2;
-				data.m_N(2, 5) = 1.0 / 2;
-				data.m_N(0, 0) = data.m_N(1, 1) = data.m_N(3, 2) = -1 / m_Lr;
-				data.m_N(0, 3) = data.m_N(1, 4) = data.m_N(3, 5) = +1 / m_Lr;
+				data.m_Ks(1, 1) = m_Ks(1, 1);
+				data.m_Ks(0, 1) = data.m_Ks(1, 0) = 0;
+				data.m_Ks(1, 2) = data.m_Ks(2, 1) = 0;
+				data.m_ss[1] = m_Ks(1, 1) * data.m_es[1];
 			}
-			void Beam2D::compute_L(Data& data) const
-			{
-				data.m_L.zeros();
-				data.m_L(2, 3) = 1;
-				data.m_L(0, 0) = data.m_an[0];
-				data.m_L(0, 1) = data.m_an[1];
-				data.m_L(1, 0) = data.m_bn[0];
-				data.m_L(1, 1) = data.m_bn[1];
-				data.m_L(0, 2) = data.m_es[1];
-				data.m_L(1, 2) = -(1 + data.m_es[0]);
-			}
-			void Beam2D::compute_dL(Data& data) const
-			{
-				data.m_dL.zeros();
-				data.m_dL(2, 2) = -(1 + data.m_es[0]) * data.m_ss[0] - data.m_es[1] * data.m_ss[1];
-				data.m_dL(0, 2) = data.m_dL(2, 0) = data.m_ss[0] * data.m_bn[0] - data.m_ss[1] * data.m_an[0];
-				data.m_dL(1, 2) = data.m_dL(2, 1) = data.m_ss[0] * data.m_bn[1] - data.m_ss[1] * data.m_an[1];
-			}
-			void Beam2D::compute_ss(Data& data)
+			void Beam2D::compute_section(Data& data)
 			{
 				if(!m_material->inelastic())
 				{
@@ -166,24 +135,100 @@ namespace fea
 						//fiber
 						const double A = fiber.area();
 						const double x2 = fiber.position(0);
-						data.m_Ap = {{1, 0, -x2}, {0, 1, 0}};
+						data.m_A = {{1, 0, -x2}, {0, 1, 0}};
 						//material
 						data.m_sp.zeros();
 						data.m_Kp.zeros();
-						data.m_ep = data.m_Ap * data.m_es;
+						data.m_ep = data.m_A * data.m_es;
 						m_material->return_mapping(data.m_sp.data(), data.m_Kp.data(), data.m_ep.data(), fiber.material_point());
 						//section
-						data.m_ss += A * data.m_Ap.transpose() * data.m_sp;
-						data.m_Ks += A * data.m_Ap.transpose() * data.m_Kp * data.m_Ap;
+						data.m_ss += A * data.m_A.transpose() * data.m_sp;
+						data.m_Ks += A * data.m_A.transpose() * data.m_Kp * data.m_A;
 					}
-					if(!m_shear)
-					{
-						data.m_Ks(1, 1) = m_Ks(1, 1);
-						data.m_Ks(0, 1) = data.m_Ks(1, 0) = 0;
-						data.m_Ks(1, 2) = data.m_Ks(2, 1) = 0;
-						data.m_ss[1] = m_Ks(1, 1) * data.m_es[1];
-					}
+					if(!m_shear) compute_shear(data);
 				}
+			}
+			void Beam2D::compute_strains(Data& data)
+			{
+				//data
+				const double t1 = node(0)->state(dt3);
+				const double t2 = node(1)->state(dt3);
+				const math::Vec2 u1 = {node(0)->state(du1), node(0)->state(du2)};
+				const math::Vec2 u2 = {node(1)->state(du1), node(1)->state(du2)};
+				//kinematics
+				const double tr = t2 - t1;
+				const double qn = m_qr + (t1 + t2) / 2;
+				const double h0 = 1 / math::fn(tr / 2, 1);
+				//kinematics
+				data.m_an = {+cos(qn), sin(qn)};
+				data.m_bn = {-sin(qn), cos(qn)};
+				data.m_xr = math::Vec2{cos(m_qr), sin(m_qr)} + (u2 - u1) / m_Lr;
+				//strains
+				data.m_es[2] = tr / m_Lr;
+				data.m_es[1] = h0 * data.m_xr.inner(data.m_bn);
+				data.m_es[0] = h0 * data.m_xr.inner(data.m_an) - 1;
+			}
+			void Beam2D::compute_strains_hessian(Data& data)
+			{
+				//data
+				const double t1 = node(0)->state(dt3);
+				const double t2 = node(1)->state(dt3);
+				//data
+				const double tr = t2 - t1;
+				const double f1 = math::fn(tr / 2, 1);
+				const double f2 = math::fn(tr / 2, 2);
+				const double f3 = math::fn(tr / 2, 3);
+				const double df1 = math::dfn(tr / 2, 1);
+				const double df2 = math::dfn(tr / 2, 2);
+				const double df3 = math::dfn(tr / 2, 3);
+				const double pr = data.m_xr.inner(data.m_an);
+				const double qr = data.m_xr.inner(data.m_bn);
+				const double fc = f3 - f2 + tr / 2 * (df3 - df2);
+				const double ps = data.m_ss[0] * pr + data.m_ss[1] * qr;
+				const double qs = data.m_ss[0] * qr - data.m_ss[1] * pr;
+				const math::Vec2 as = data.m_ss[0] * data.m_an + data.m_ss[1] * data.m_bn;
+				const math::Vec2 bs = data.m_ss[0] * data.m_bn - data.m_ss[1] * data.m_an;
+				//hessian
+				data.m_G.zeros();
+				data.m_G(0, 2) = data.m_G(2, 0) = -bs[0] / m_Lr / f1 / 2 - as[0] * df1 / m_Lr / f1 / f1 / 2;
+				data.m_G(1, 2) = data.m_G(2, 1) = -bs[1] / m_Lr / f1 / 2 - as[1] * df1 / m_Lr / f1 / f1 / 2;
+				data.m_G(3, 2) = data.m_G(2, 3) = +bs[0] / m_Lr / f1 / 2 + as[0] * df1 / m_Lr / f1 / f1 / 2;
+				data.m_G(4, 2) = data.m_G(2, 4) = +bs[1] / m_Lr / f1 / 2 + as[1] * df1 / m_Lr / f1 / f1 / 2;
+				data.m_G(0, 5) = data.m_G(5, 0) = -bs[0] / m_Lr / f1 / 2 + as[0] * df1 / m_Lr / f1 / f1 / 2;
+				data.m_G(1, 5) = data.m_G(5, 1) = -bs[1] / m_Lr / f1 / 2 + as[1] * df1 / m_Lr / f1 / f1 / 2;
+				data.m_G(3, 5) = data.m_G(5, 3) = +bs[0] / m_Lr / f1 / 2 - as[0] * df1 / m_Lr / f1 / f1 / 2;
+				data.m_G(4, 5) = data.m_G(5, 4) = +bs[1] / m_Lr / f1 / 2 - as[1] * df1 / m_Lr / f1 / f1 / 2;
+				data.m_G(2, 5) = data.m_G(5, 2) = -(2 * df1 * df1 / f1 - fc) * ps / f1 / f1 / 4 - ps / f1 / 4;
+				data.m_G(2, 2) = (2 * df1 * df1 / f1 - fc) * ps / f1 / f1 / 4 + df1 * qs / f1 / f1 / 2 - ps / f1 / 4;
+				data.m_G(5, 5) = (2 * df1 * df1 / f1 - fc) * ps / f1 / f1 / 4 - df1 * qs / f1 / f1 / 2 - ps / f1 / 4;
+			}
+			void Beam2D::compute_strains_gradient(Data& data)
+			{
+				//data
+				const double t1 = node(0)->state(dt3);
+				const double t2 = node(1)->state(dt3);
+				//data
+				const double tr = t2 - t1;
+				const double f0 = math::fn(tr / 2, 1);
+				const double f1 = math::dfn(tr / 2, 1);
+				const double pr = data.m_xr.inner(data.m_an);
+				const double qr = data.m_xr.inner(data.m_bn);
+				//gradient
+				data.m_B.zeros();
+				data.m_B(2, 2) = -1 / m_Lr;
+				data.m_B(2, 5) = +1 / m_Lr;
+				data.m_B(0, 0) = -data.m_an[0] / m_Lr / f0;
+				data.m_B(0, 1) = -data.m_an[1] / m_Lr / f0;
+				data.m_B(0, 3) = +data.m_an[0] / m_Lr / f0;
+				data.m_B(0, 4) = +data.m_an[1] / m_Lr / f0;
+				data.m_B(1, 0) = -data.m_bn[0] / m_Lr / f0;
+				data.m_B(1, 1) = -data.m_bn[1] / m_Lr / f0;
+				data.m_B(1, 3) = +data.m_bn[0] / m_Lr / f0;
+				data.m_B(1, 4) = +data.m_bn[1] / m_Lr / f0;
+				data.m_B(0, 2) = +qr / f0 / 2 + pr * f1 / f0 / f0 / 2;
+				data.m_B(0, 5) = +qr / f0 / 2 - pr * f1 / f0 / f0 / 2;
+				data.m_B(1, 2) = -pr / f0 / 2 + qr * f1 / f0 / f0 / 2;
+				data.m_B(1, 5) = -pr / f0 / 2 - qr * f1 / f0 / f0 / 2;
 			}
 
 			//draw

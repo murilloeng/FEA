@@ -26,16 +26,11 @@ namespace fea
 				{
 					math::Mat2 m_Kp;
 					math::Mat3 m_Ks;
-					math::Mat6 m_Ke;
-					math::Vec6 m_fe;
-					math::Vec2 m_a0;
-					math::Vec2 m_ep, m_sp;
+					math::Mat6 m_G;
 					math::Vec3 m_es, m_ss;
-					math::Vec2 m_an, m_bn;
-					math::Matrix<3, 4> m_L;
-					math::Matrix<4, 6> m_N;
-					math::Matrix<4, 4> m_dL;
-					math::Matrix<2, 3> m_Ap;
+					math::Matrix<2, 3> m_A;
+					math::Matrix<3, 6> m_B;
+					math::Vec2 m_ep, m_sp, m_xr, m_an, m_bn;
 				};
 
 				//data
@@ -52,10 +47,11 @@ namespace fea
 				void compute(analysis::Data&) override;
 
 				//compute
-				void compute_N(Data&) const;
-				void compute_L(Data&) const;
-				void compute_dL(Data&) const;
-				void compute_ss(Data&);
+				void compute_shear(Data&);
+				void compute_section(Data&);
+				void compute_strains(Data&);
+				void compute_strains_hessian(Data&);
+				void compute_strains_gradient(Data&);
 
 				//data
 				double m_qr;
