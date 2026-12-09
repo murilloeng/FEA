@@ -289,6 +289,7 @@ namespace fea
 				const math::Vec3 x1 = z1 + u1;
 				const math::Vec3 x2 = z2 + u2;
 				const math::Vec3 t0 = m_Lr * m_curvature;
+				//rotations
 				data.m_R1 = q1.matrix() * m_Rr1;
 				data.m_tr = (math::ASO3(m_Rr1.transpose() * (q1.inverse() * q2).log().vector()).exp() * math::ASO3(t0).exp()).log().vector();
 				//groups
