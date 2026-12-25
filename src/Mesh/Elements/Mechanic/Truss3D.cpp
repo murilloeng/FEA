@@ -95,6 +95,8 @@ namespace fea
 					data.m_K[5 + 6 * 0] = data.m_K[0 + 6 * 5] = data.m_K[3 + 6 * 2] = data.m_K[2 + 6 * 3] = -(Kn - fn / Ln) * t1[0] * t1[2];
 					data.m_K[5 + 6 * 1] = data.m_K[1 + 6 * 5] = data.m_K[4 + 6 * 2] = data.m_K[2 + 6 * 4] = -(Kn - fn / Ln) * t1[1] * t1[2];
 				}
+				//inertia
+				compute_inertia(data);
 			}
 		}
 	}

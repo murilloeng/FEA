@@ -70,6 +70,7 @@ namespace fea
 			void check(void) override;
 			void setup(void) override;
 			void allocate(void) override;
+			void apply_initials(void);
 			void record_forces(uint32_t);
 			virtual bool linear(void) const;
 

@@ -9,6 +9,9 @@
 //FEA
 #include "FEA/inc/Model.hpp"
 
+#include "FEA/inc/Boundary/Boundary.hpp"
+#include "FEA/inc/Boundary/Initials/Initial.hpp"
+
 #include "FEA/inc/Analysis/Analysis.hpp"
 #include "FEA/inc/Analysis/Assembler/Assembler.hpp"
 #include "FEA/inc/Analysis/Solvers/DynamicLinear.hpp"
@@ -169,6 +172,13 @@ namespace fea
 		void DynamicLinear::check(void)
 		{
 			Solver::check();
+			for(const boundary::Initial* initial : m_analysis->model()->boundary()->initials())
+			{
+				if(initial->state() != 0)
+				{
+					throw std::runtime_error("Error: Dynamic Linear solver does not support initial states!");
+				}
+			}
 		}
 		void DynamicLinear::setup(void)
 		{

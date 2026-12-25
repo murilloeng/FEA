@@ -41,6 +41,7 @@ namespace fea
 				void setup(void) override;
 				void update(void) override;
 				void restore(void) override;
+				void compute_inertia(analysis::Data&) const;
 				void compute_forces(double*, const double*) override;
 
 				//draw

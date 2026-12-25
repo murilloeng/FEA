@@ -66,6 +66,8 @@ namespace fea
 			const std::vector<LoadCombination*>& load_combinations(void) const;
 
 			//create
+			void create_initial(uint32_t, mesh::nodes::DOF, double, double);
+
 			void create_support(uint32_t, mesh::nodes::DOF);
 
 			void create_load_case(void);

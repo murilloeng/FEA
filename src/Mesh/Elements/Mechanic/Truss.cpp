@@ -13,6 +13,8 @@
 #include "FEA/inc/Mesh/Nodes/DOF.hpp"
 #include "FEA/inc/Mesh/Nodes/Node.hpp"
 #include "FEA/inc/Mesh/Elements/Force.hpp"
+#include "FEA/inc/Analysis/Assembler/Data.hpp"
+#include "FEA/inc/Analysis/Assembler/Request.hpp"
 #include "FEA/inc/Mesh/Elements/Mechanic/Truss.hpp"
 
 namespace fea
@@ -85,6 +87,43 @@ namespace fea
 			void Truss::restore(void)
 			{
 				m_point.restore();
+			}
+			void Truss::compute_inertia(analysis::Data& data) const
+			{
+				//data
+				const uint32_t nd = m_dof_indexes.size() / 2;
+				const double m = m_material->specific_mass() * m_section->area() * m_Lr;
+				//kinetic energy
+				if(data.m_request->m_T)
+				{
+					data.m_T = 0;
+					for(uint32_t i = 0; i < nd; i++)
+					{
+						const double v1 = node(0)->velocity(nodes::DOF(i));
+						const double v2 = node(1)->velocity(nodes::DOF(i));
+						data.m_T += m * (v1 * v1 + v1 * v2 + v2 * v2) / 6;
+					}
+				}
+				//inertial force
+				if(data.m_request->m_f && data.m_request->m_time)
+				{
+					for(uint32_t i = 0; i < nd; i++)
+					{
+						const double a1 = node(0)->acceleration(nodes::DOF(i));
+						const double a2 = node(1)->acceleration(nodes::DOF(i));
+						data.m_f[i + 0 * nd] += m * (2 * a1 + a2) / 6;
+						data.m_f[i + 1 * nd] += m * (a1 + 2 * a2) / 6;
+					}
+				}
+				//tangents
+				for(uint32_t i = 0; i < 2 * nd; i++)
+				{
+					for(uint32_t j = 0; j < 2 * nd; j++)
+					{
+						if(data.m_request->m_C) data.m_C[i + 2 * nd * j] = 0;
+						if(data.m_request->m_M) data.m_M[i + 2 * nd * j] = i == j ? m / 3 : i % nd == j % nd ? m / 6 : 0;
+					}
+				}
 			}
 			void Truss::compute_forces(double* forces, const double* dx)
 			{

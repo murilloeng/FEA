@@ -8,6 +8,9 @@
 #include "FEA/inc/Mesh/Nodes/Node.hpp"
 #include "FEA/inc/Mesh/Elements/Force.hpp"
 
+#include "FEA/inc/Boundary/Boundary.hpp"
+#include "FEA/inc/Boundary/Initials/Initial.hpp"
+
 #include "FEA/inc/Analysis/Analysis.hpp"
 #include "FEA/inc/Analysis/Solvers/Solver.hpp"
 #include "FEA/inc/Analysis/Assembler/Assembler.hpp"
@@ -131,6 +134,20 @@ namespace fea
 			memset(m_x_old, 0, m_size * sizeof(double));
 			if(m_v_old) memset(m_v_old, 0, m_size * sizeof(double));
 			if(m_a_old) memset(m_a_old, 0, m_size * sizeof(double));
+			//initials
+			apply_initials();
+		}
+		void Solver::apply_initials(void)
+		{
+			//dynamic solvers only
+			if(!m_v_old) return;
+			const uint32_t nu = m_analysis->m_assembler->dof_unknow();
+			for(const boundary::Initial* initial : m_analysis->model()->boundary()->initials())
+			{
+				const uint32_t dof_index = initial->node()->dof_index(initial->dof());
+				if(dof_index < nu) m_x_old[dof_index] = initial->state();
+				if(dof_index < nu) m_v_old[dof_index] = initial->velocity();
+			}
 		}
 		bool Solver::linear(void) const
 		{

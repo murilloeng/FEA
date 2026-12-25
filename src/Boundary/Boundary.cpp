@@ -135,6 +135,20 @@ namespace fea
 		}
 
 		//create
+		void Boundary::create_initial(uint32_t node, mesh::nodes::DOF dof, double state, double velocity)
+		{
+			//data
+			Initial* initial = new Initial;
+			//setup
+			initial->m_dof = dof;
+			initial->m_node = node;
+			initial->m_state = state;
+			initial->m_velocity = velocity;
+			initial->m_index = m_initials.size();
+			//append
+			m_initials.push_back(initial);
+		}
+
 		void Boundary::create_support(uint32_t node, mesh::nodes::DOF dof)
 		{
 			//data

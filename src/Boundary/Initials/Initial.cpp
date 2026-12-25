@@ -31,7 +31,7 @@ namespace fea
 		//serialization
 		void Initial::save(FILE* file) const
 		{
-			fprintf(file, "Index: %d Node: %4d DOF: %d ", m_index, m_node, uint32_t(m_dof));
+			fprintf(file, "Index: %d Node: %4d DOF: %d State: %+.6e Velocity: %+.6e ", m_index, m_node, uint32_t(m_dof), m_state, m_velocity);
 		}
 
 		//data
