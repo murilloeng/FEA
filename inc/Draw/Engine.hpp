@@ -5,6 +5,7 @@
 
 //Canvas
 #include "Canvas/inc/Scene/Scene.hpp"
+#include "Canvas/inc/Objects/Image/Palette.hpp"
 
 namespace fea
 {
@@ -47,12 +48,14 @@ namespace fea
 			//setup
 			void setup_glfw(void);
 			void setup_scene(void);
+			void setup_palette(void);
 			void setup_callbacks(void);
 
 			//print
 			void print_fps(float&, float);
 
 			//update
+			static void update_state(GLFWwindow*);
 			static void update_nodes(GLFWwindow*);
 			static void update_loads(GLFWwindow*);
 			static void update_volume(GLFWwindow*);
@@ -86,6 +89,7 @@ namespace fea
 			const Model* m_model;
 			GLFWwindow* m_window;
 			canvas::Scene* m_scene;
+			canvas::objects::Palette* m_palette;
 		};
 	}
 }

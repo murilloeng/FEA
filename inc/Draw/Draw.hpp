@@ -1,5 +1,8 @@
 #pragma once
 
+//std
+#include <cstdint>
+
 //FEA
 #include "FEA/inc/Draw/Mode.hpp"
 #include "FEA/inc/Draw/What.hpp"
@@ -8,11 +11,19 @@
 
 //Canvas
 #include "Canvas/inc/Objects/Object.hpp"
+#include "Canvas/inc/Palettes/Palette.hpp"
 #include "Canvas/inc/Cameras/BoundingBox.hpp"
 
 namespace fea
 {
 	class Model;
+	namespace mesh
+	{
+		namespace nodes
+		{
+			enum class DOF : uint32_t;
+		}
+	}
 	namespace draw
 	{
 		class Mesh;
@@ -45,6 +56,12 @@ namespace fea
 			uint32_t step(uint32_t);
 			uint32_t step(void) const;
 
+			float state_min(void) const;
+			float state_max(void) const;
+
+			mesh::nodes::DOF dof(void) const;
+			mesh::nodes::DOF dof(mesh::nodes::DOF);
+
 			What& what(void);
 			const What& what(void) const;
 
@@ -53,6 +70,12 @@ namespace fea
 
 			Colors& colors(void);
 			const Colors& colors(void) const;
+
+			canvas::palettes::Palette& palette(void);
+			const canvas::palettes::Palette& palette(void) const;
+
+			canvas::Color color_node(uint32_t) const;
+			canvas::Color color_element(uint32_t, uint32_t, float) const;
 
 			const canvas::cameras::BoundingBox& bounding_box(void) const;
 
@@ -63,10 +86,13 @@ namespace fea
 			void update(void) override;
 
 			//compute
+			void compute_state(void);
 			void compute_bounding_box_mesh(void);
 			void compute_bounding_box_geometry(void);
 
 			//data
+			float state(uint32_t) const;
+			canvas::Color color_state(float) const;
 			const float* position(uint32_t) const;
 			const float* rotation(uint32_t) const;
 
@@ -75,17 +101,23 @@ namespace fea
 			What m_what;
 			Sizes m_sizes;
 			Colors m_colors;
-
+			
 			Mesh* m_mesh;
 			Boundary* m_boundary;
 			Geometry* m_geometry;
 			const Model* m_model;
-
+			
 			float m_scale;
 			uint32_t m_step;
 			float* m_positions_data;
 			float* m_rotations_data;
-
+			
+			float m_state_min;
+			float m_state_max;
+			float* m_state_data;
+			mesh::nodes::DOF m_dof;
+			
+			canvas::palettes::Palette m_palette;
 			canvas::cameras::BoundingBox m_bounding_box_mesh;
 			canvas::cameras::BoundingBox m_bounding_box_geometry;
 

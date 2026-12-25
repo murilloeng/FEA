@@ -97,7 +97,7 @@ namespace fea
 				m_draw->m_step, m_draw->m_what, m_draw->m_colors,
 				m_index_dots, m_index_edges, m_index_faces, m_index_vertices,
 				m_counter_dots, m_counter_edges, m_counter_faces, m_counter_vertices,
-				m_ibo, m_vbo, m_draw->m_positions_data, m_draw->m_rotations_data
+				m_ibo, m_vbo, m_draw->m_positions_data, m_draw->m_rotations_data, *m_draw
 			};
 			//setup
 			for(const mesh::joints::Joint* joint : m_mesh->joints())
@@ -112,7 +112,7 @@ namespace fea
 				m_draw->m_step, m_draw->m_what, m_draw->m_colors,
 				m_index_dots, m_index_edges, m_index_faces, m_index_vertices,
 				m_counter_dots, m_counter_edges, m_counter_faces, m_counter_vertices,
-				m_ibo, m_vbo, m_draw->m_positions_data, m_draw->m_rotations_data
+				m_ibo, m_vbo, m_draw->m_positions_data, m_draw->m_rotations_data, *m_draw
 			};
 			//setup
 			for(const mesh::elements::Element* element : m_mesh->elements())
@@ -132,7 +132,7 @@ namespace fea
 			for(uint32_t i = 0; i < nn; i++)
 			{
 				ibo_ptr[i] = m_index_vertices + i;
-				vbo_ptr[i].m_color = m_draw->m_colors.nodes();
+				vbo_ptr[i].m_color = m_draw->color_node(i);
 				vbo_ptr[i].m_position = m_draw->m_positions_data + 3 * nn * m_draw->m_step + 3 * i;
 			}
 			//update
@@ -146,7 +146,7 @@ namespace fea
 				m_draw->m_step, m_draw->m_what, m_draw->m_colors,
 				m_index_dots, m_index_edges, m_index_faces, m_index_vertices,
 				m_counter_dots, m_counter_edges, m_counter_faces, m_counter_vertices,
-				m_ibo, m_vbo, m_draw->m_positions_data, m_draw->m_rotations_data
+				m_ibo, m_vbo, m_draw->m_positions_data, m_draw->m_rotations_data, *m_draw
 			};
 			//update
 			for(const mesh::joints::Joint* joint : m_mesh->joints())
@@ -161,7 +161,7 @@ namespace fea
 				m_draw->m_step, m_draw->m_what, m_draw->m_colors,
 				m_index_dots, m_index_edges, m_index_faces, m_index_vertices,
 				m_counter_dots, m_counter_edges, m_counter_faces, m_counter_vertices,
-				m_ibo, m_vbo, m_draw->m_positions_data, m_draw->m_rotations_data
+				m_ibo, m_vbo, m_draw->m_positions_data, m_draw->m_rotations_data, *m_draw
 			};
 			//update
 			for(const mesh::elements::Element* element : m_mesh->elements())

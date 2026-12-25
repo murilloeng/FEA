@@ -28,9 +28,6 @@ namespace fea
 				static bool shear(bool);
 				static bool shear(void);
 
-				static uint32_t draw_mesh(void);
-				static uint32_t draw_mesh(uint32_t);
-
 				math::quadrature::Quadrature& quadrature(void);
 
 			protected:
@@ -40,17 +37,8 @@ namespace fea
 				void update(void) override;
 				void restore(void) override;
 
-				//draw
-				void draw_setup(draw::Data&) const override;
-				void draw_update(draw::Data&) const override;
-				void draw_update_lines(draw::Data&, const math::Vec3*) const;
-				void draw_update_volume(draw::Data&, const math::Vec3*, const math::Mat3*) const;
-
-				virtual void draw_frames(const draw::Data&, math::Vec3*, math::Mat3*) const = 0;
-
 				//data
 				static bool m_shear;
-				static uint32_t m_draw_mesh;
 
 				shapes::Line* m_shape;
 				std::vector<points::Section> m_points;

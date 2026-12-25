@@ -122,5 +122,25 @@ namespace fea
 				}
 			}
 		}
+		void StaticLinear::draw_state(float* state_data, mesh::nodes::DOF dof) const
+		{
+			//data
+			Solver::draw_state(state_data, dof);
+			const uint32_t nu = m_analysis->assembler()->dof_unknow();
+			const uint32_t nn = m_analysis->model()->mesh()->nodes().size();
+			//state
+			if(!m_status) return;
+			for(const mesh::nodes::Node* node : m_analysis->model()->mesh()->nodes())
+			{
+				//data
+				const uint32_t index = node->index();
+				const bool test = node->dof_set() & 1 << uint32_t(dof);
+				const uint32_t dof_index = test ? node->dof_index(dof) : 0;
+				//state
+				state_data[nn + index] = !test ? 0 : dof_index < nu ? 
+					float(m_x_new[dof_index]) : 
+					float(m_analysis->model()->boundary()->support(dof_index - nu)->state(m_t_new));
+			}
+		}
 	}
 }

@@ -84,6 +84,10 @@ namespace fea
 		{
 			memset(rotations_data, 0, 3 * m_analysis->model()->mesh()->nodes().size() * sizeof(float));
 		}
+		void Solver::draw_state(float* state_data, mesh::nodes::DOF dof) const
+		{
+			memset(state_data, 0, m_analysis->model()->mesh()->nodes().size() * sizeof(float));
+		}
 
 		//analysis
 		void Solver::check(void)

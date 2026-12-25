@@ -6,6 +6,11 @@
 #include "Materials/inc/Mechanic/Uniaxial.hpp"
 
 //FEA
+#include "FEA/inc/Draw/Data.hpp"
+#include "FEA/inc/Draw/Draw.hpp"
+
+#include "FEA/inc/Mesh/Mesh.hpp"
+#include "FEA/inc/Mesh/Nodes/Node.hpp"
 #include "FEA/inc/Mesh/Elements/Mechanic/Truss.hpp"
 
 namespace fea
@@ -73,6 +78,36 @@ namespace fea
 			void Truss::restore(void)
 			{
 				m_point.restore();
+			}
+
+			//draw
+			uint32_t Truss::draw_segments(const draw::Data& data) const
+			{
+				return data.m_draw.mode() == draw::Mode::ResultsNodes ? m_draw_mesh : 1;
+			}
+			void Truss::draw_frames(const draw::Data& data, math::Vec3* positions, math::Mat3* rotations) const
+			{
+				//data
+				const uint32_t nd = draw_segments(data);
+				const uint32_t nn = m_mesh->nodes().size();
+				const math::Vec3 z1(node(0)->position());
+				const math::Vec3 z2(node(1)->position());
+				const float* p1 = data.m_positions_data + 3 * nn * data.m_step + 3 * m_nodes[0];
+				const float* p2 = data.m_positions_data + 3 * nn * data.m_step + 3 * m_nodes[1];
+				//axes
+				const math::Vec3 x1(p1[0], p1[1], p1[2]);
+				const math::Vec3 x2(p2[0], p2[1], p2[2]);
+				const math::Vec3 e2(0, 1, 0), e3(0, 0, 1);
+				const math::Vec3 er = e3.cross((z2 - z1).unit()).norm() > 1.00e-02 ? e3 : e2;
+				const math::Vec3 t1 = (x2 - x1).unit();
+				const math::Vec3 t2 = er.cross(t1).unit();
+				const math::Vec3 t3 = t1.cross(t2);
+				//frames
+				for(uint32_t i = 0; i <= nd; i++)
+				{
+					rotations[i] = {t1, t2, t3};
+					positions[i] = x1 + double(i) / nd * (x2 - x1);
+				}
 			}
 
 			//static

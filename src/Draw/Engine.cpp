@@ -5,6 +5,10 @@
 //FEA
 #include "FEA/inc/Model.hpp"
 
+#include "FEA/inc/Mesh/Mesh.hpp"
+#include "FEA/inc/Mesh/Nodes/DOF.hpp"
+#include "FEA/inc/Mesh/Nodes/Node.hpp"
+
 #include "FEA/inc/Draw/Draw.hpp"
 #include "FEA/inc/Draw/Engine.hpp"
 
@@ -40,6 +44,11 @@ namespace fea
 		//start
 		void Engine::start(void)
 		{
+			//setup
+			setup_palette();
+			m_scene->setup();
+			m_scene->update();
+			//loop
 			glfwSetTime(0);
 			float t1 = 0, t2;
 			while (!glfwWindowShouldClose(m_window))
@@ -141,7 +150,9 @@ namespace fea
 			m_draw->compute_bounding_box_mesh();
 			m_draw->compute_bounding_box_geometry();
 			//objects
+			m_scene->add_font("times");
 			m_scene->add_object(m_draw);
+			m_scene->add_object(m_palette = new canvas::objects::Palette);
 			//lights
 			m_scene->light().add_direction();
 			m_scene->light().add_direction();
@@ -151,6 +162,7 @@ namespace fea
 			m_scene->light().direction(0)->direction({+1.00f, +2.00f, +3.00f});
 			m_scene->light().direction(1)->direction({-1.00f, -2.00f, -3.00f});
 			//camera
+			setup_palette();
 			m_scene->setup();
 			m_scene->update();
 			m_scene->camera().fixed_bounding_box(true);
@@ -159,6 +171,13 @@ namespace fea
 			int32_t width, height;
 			glfwGetWindowSize(m_window, &width, &height);
 			m_scene->camera().callback_reshape(width, height);
+		}
+		void Engine::setup_palette(void)
+		{
+			m_palette->min(m_draw->state_min());
+			m_palette->max(m_draw->state_max());
+			m_palette->palette().type(m_draw->palette().type());
+			m_palette->visible(m_draw->mode() == Mode::ResultsNodes);
 		}
 		void Engine::setup_callbacks(void)
 		{
@@ -178,6 +197,41 @@ namespace fea
 		}
 
 		//update
+		void Engine::update_state(GLFWwindow* window)
+		{
+			//data
+			uint32_t dof_set = 0;
+			Engine *engine = (Engine*) glfwGetWindowUserPointer(window);
+			const char* names[] = {
+				"Translation 1", "Translation 2", "Translation 3", 
+				"Rotation 1", "Rotation 2", "Rotation 3", "Temperature"
+			};
+			//check
+			if(engine->m_draw->mode() == Mode::Geometry) return;
+			//dof
+			for(const mesh::nodes::Node* node : engine->m_model->mesh()->nodes())
+			{
+				dof_set |= node->dof_set();
+			}
+			uint32_t dof = engine->m_draw->mode() == Mode::ResultsNodes ? uint32_t(engine->m_draw->dof()) + 1 : 0;
+			while(dof < uint32_t(mesh::nodes::DOF::Last) && ~dof_set & 1 << dof) dof++;
+			//state
+			if(dof == uint32_t(mesh::nodes::DOF::Last))
+			{
+				engine->m_draw->mode(Mode::Mesh);
+				printf("state: none\n");
+			}
+			else
+			{
+				engine->m_draw->mode(Mode::ResultsNodes);
+				engine->m_draw->dof(mesh::nodes::DOF(dof));
+				printf("state: %s min: %+.2e max: %+.2e\n", names[dof], engine->m_draw->state_min(), engine->m_draw->state_max());
+			}
+			//update
+			engine->setup_palette();
+			engine->m_scene->setup();
+			engine->m_scene->update();
+		}
 		void Engine::update_nodes(GLFWwindow* window)
 		{
 			//data
@@ -393,6 +447,8 @@ namespace fea
 			Engine *engine = (Engine*) glfwGetWindowUserPointer(window);
 			//camera
 			engine->m_scene->camera().callback_reshape(width, height);
+			//update
+			engine->m_scene->update();
 		}
 		void Engine::callback_position(GLFWwindow* window, double x1, double x2)
 		{
@@ -411,6 +467,7 @@ namespace fea
 			//play
 			if(shift && key == GLFW_KEY_P) update_playing(window);
 			//what
+			else if(shift && key == GLFW_KEY_D) update_state(window);
 			else if(shift && key == GLFW_KEY_N) update_nodes(window);
 			else if(shift && key == GLFW_KEY_L) update_loads(window);
 			else if(shift && key == GLFW_KEY_E) update_elements(window);

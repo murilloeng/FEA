@@ -1,7 +1,11 @@
+//std
+#include <algorithm>
+
 //FEA
 #include "FEA/inc/Model.hpp"
 
 #include "FEA/inc/Mesh/Mesh.hpp"
+#include "FEA/inc/Mesh/Nodes/DOF.hpp"
 
 #include "FEA/inc/Draw/Draw.hpp"
 #include "FEA/inc/Draw/Mesh.hpp"
@@ -23,7 +27,7 @@ namespace fea
 			m_mesh{new Mesh{this, model->mesh()}}, 
 			m_boundary{new Boundary{this, model->boundary()}}, 
 			m_geometry{new Geometry{this, model->geometry()}},
-			m_model{model}, m_scale{1.0f}, m_step{0}
+			m_model{model}, m_scale{1.0f}, m_step{0}, m_state_min{0.0f}, m_state_max{0.0f}, m_dof{mesh::nodes::DOF::Translation_1}, m_palette{canvas::palettes::Palette::Type::Jet}
 		{
 			//data
 			const uint32_t nn = model->mesh()->nodes().size();
@@ -31,10 +35,12 @@ namespace fea
 			//mode
 			m_mode = nn ? Mode::Mesh : Mode::Geometry;
 			//allocate
+			m_state_data = new float[nn * ns];
 			m_positions_data = new float[3 * nn * ns];
 			m_rotations_data = new float[3 * nn * ns];
 			model->analysis()->solver()->draw_positions(m_positions_data, m_scale);
 			model->analysis()->solver()->draw_rotations(m_rotations_data, m_scale);
+			compute_state();
 		}
 
 		//destructor
@@ -43,6 +49,7 @@ namespace fea
 			delete m_mesh;
 			delete m_boundary;
 			delete m_geometry;
+			delete[] m_state_data;
 			delete[] m_positions_data;
 			delete[] m_rotations_data;
 		}
@@ -77,6 +84,26 @@ namespace fea
 			return m_step = step;
 		}
 
+		mesh::nodes::DOF Draw::dof(void) const
+		{
+			return m_dof;
+		}
+		mesh::nodes::DOF Draw::dof(mesh::nodes::DOF dof)
+		{
+			m_dof = dof;
+			compute_state();
+			return m_dof;
+		}
+
+		float Draw::state_min(void) const
+		{
+			return m_state_min;
+		}
+		float Draw::state_max(void) const
+		{
+			return m_state_max;
+		}
+
 		What& Draw::what(void)
 		{
 			return m_what;
@@ -102,6 +129,24 @@ namespace fea
 		const Colors& Draw::colors(void) const
 		{
 			return m_colors;
+		}
+
+		canvas::palettes::Palette& Draw::palette(void)
+		{
+			return m_palette;
+		}
+		const canvas::palettes::Palette& Draw::palette(void) const
+		{
+			return m_palette;
+		}
+
+		canvas::Color Draw::color_node(uint32_t index) const
+		{
+			return m_mode == Mode::ResultsNodes ? color_state(state(index)) : m_colors.nodes();
+		}
+		canvas::Color Draw::color_element(uint32_t index_1, uint32_t index_2, float s) const
+		{
+			return m_mode == Mode::ResultsNodes ? color_state((1 - s) * state(index_1) + s * state(index_2)) : m_colors.elements();
 		}
 
 		const canvas::cameras::BoundingBox& Draw::bounding_box(void) const
@@ -148,6 +193,17 @@ namespace fea
 		}
 
 		//compute
+		void Draw::compute_state(void)
+		{
+			//data
+			const uint32_t nn = m_model->mesh()->nodes().size();
+			const uint32_t ns = m_model->analysis()->solver()->draw_steps();
+			//state
+			if(nn == 0) return;
+			m_model->analysis()->solver()->draw_state(m_state_data, m_dof);
+			m_state_min = *std::min_element(m_state_data, m_state_data + nn * ns);
+			m_state_max = *std::max_element(m_state_data, m_state_data + nn * ns);
+		}
 		void Draw::compute_bounding_box_mesh(void)
 		{
 			//data
@@ -173,6 +229,14 @@ namespace fea
 		}
 
 		//data
+		float Draw::state(uint32_t index) const
+		{
+			return m_state_data[m_model->mesh()->nodes().size() * m_step + index];
+		}
+		canvas::Color Draw::color_state(float state) const
+		{
+			return m_state_min < m_state_max ? m_palette.color(state, m_state_min, m_state_max) : m_palette.color(0, 0, 1);
+		}
 		const float* Draw::position(uint32_t index) const
 		{
 			const uint32_t nn = m_model->mesh()->nodes().size();

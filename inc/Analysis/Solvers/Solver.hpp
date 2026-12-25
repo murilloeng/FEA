@@ -13,6 +13,13 @@
 
 namespace fea
 {
+	namespace mesh
+	{
+		namespace nodes
+		{
+			enum class DOF : uint32_t;
+		}
+	}
 	namespace analysis
 	{
 		class Analysis;
@@ -50,6 +57,7 @@ namespace fea
 			virtual uint32_t draw_steps(void) const;
 			virtual void draw_positions(float*, float) const;
 			virtual void draw_rotations(float*, float) const;
+			virtual void draw_state(float*, mesh::nodes::DOF) const;
 
 		protected:
 			//analysis

@@ -30,6 +30,7 @@ namespace fea
 			uint32_t draw_steps(void) const override;
 			void draw_positions(float*, float) const override;
 			void draw_rotations(float*, float) const override;
+			void draw_state(float*, mesh::nodes::DOF) const override;
 
 			//friends
 			friend class fea::analysis::Analysis;

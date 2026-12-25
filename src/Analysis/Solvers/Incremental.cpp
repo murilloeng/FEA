@@ -103,6 +103,30 @@ namespace fea
 			}
 		}
 
+		void Incremental::draw_state(float* state_data, mesh::nodes::DOF dof) const
+		{
+			//data
+			Solver::draw_state(state_data, dof);
+			const uint32_t nu = m_analysis->assembler()->dof_unknow();
+			const uint32_t nn = m_analysis->model()->mesh()->nodes().size();
+			//state
+			if(!m_status) return;
+			for(const mesh::nodes::Node* node : m_analysis->model()->mesh()->nodes())
+			{
+				//data
+				const uint32_t index = node->index();
+				const bool test = node->dof_set() & 1 << uint32_t(dof);
+				const uint32_t dof_index = test ? node->dof_index(dof) : 0;
+				//state
+				for(uint32_t step = 0; step < m_step; step++)
+				{
+					state_data[nn * step + index] = !test ? 0 : dof_index < nu ? 
+						float(m_x_data[nu * step + dof_index]) : 
+						float(m_analysis->model()->boundary()->support(dof_index - nu)->state(m_t_min + step * m_dt));
+				}
+			}
+		}
+
 		//save
 		void Incremental::save(const char* path, std::vector<std::pair<uint32_t, mesh::nodes::DOF>> list) const
 		{

@@ -15,6 +15,14 @@ namespace fea
 {
 	namespace draw
 	{
+		class Draw;
+	}
+}
+
+namespace fea
+{
+	namespace draw
+	{
 		struct Data
 		{
 			uint32_t m_step;
@@ -36,6 +44,8 @@ namespace fea
 
 			const float* m_positions_data;
 			const float* m_rotations_data;
+
+			const Draw& m_draw;
 		};
 	}
 }

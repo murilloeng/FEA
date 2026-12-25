@@ -40,6 +40,10 @@ namespace fea
 				void update(void) override;
 				void restore(void) override;
 
+				//draw
+				uint32_t draw_segments(const draw::Data&) const override;
+				void draw_frames(const draw::Data&, math::Vec3*, math::Mat3*) const override;
+
 				//data
 				double m_sr;
 				materials::Point m_point;
