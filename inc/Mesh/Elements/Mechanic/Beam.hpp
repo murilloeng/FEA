@@ -44,7 +44,8 @@ namespace fea
 				void draw_setup(draw::Data&) const override;
 				void draw_update(draw::Data&) const override;
 				void draw_update_lines(draw::Data&, const math::Vec3*) const;
-				void draw_update_volume(draw::Data&, const sections::Boundary&, const math::Vec3*, const math::Mat3*) const;
+				void draw_update_volume(draw::Data&, const math::Vec3*, const math::Mat3*) const;
+
 				virtual void draw_frames(const draw::Data&, math::Vec3*, math::Mat3*) const = 0;
 
 				//data

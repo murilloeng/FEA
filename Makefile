@@ -54,7 +54,7 @@ exe : lib $(out_exe)
 canvas : 
 	+@cd ../Canvas && $(MAKE) -f Makefile lib m=$m
 
-sections :
+sections : canvas
 	+@cd ../Sections && $(MAKE) -f Makefile lib m=$m
 
 materials :

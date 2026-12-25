@@ -14,7 +14,7 @@ int main(void)
 	try
 	{
 		//test
-		test::beam2D::inelastic::cantilever_bending();
+		test::beam3D::elastic::deployable_ring();
 	}
 	catch(const std::exception& exception)
 	{

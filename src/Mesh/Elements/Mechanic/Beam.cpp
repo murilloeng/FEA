@@ -3,10 +3,8 @@
 #include <stdexcept>
 
 //Canvas
-#include "Canvas/inc/Math/vec2.hpp"
 #include "Canvas/inc/Math/vec3.hpp"
 #include "Canvas/inc/Vertices/Model3D.hpp"
-#include "Canvas/inc/Objects/Tessellator.hpp"
 
 //FEA
 #include "FEA/inc/Draw/Data.hpp"
@@ -114,7 +112,7 @@ namespace fea
 			void Beam::draw_setup(draw::Data& data) const
 			{
 				//data
-				const sections::Boundary boundary = m_section->boundary();
+				const sections::Boundary& boundary = m_section->boundary();
 				const uint32_t nl = boundary.outlines();
 				const uint32_t np = boundary.points().size() / 2;
 				//setup
@@ -133,15 +131,14 @@ namespace fea
 			void Beam::draw_update(draw::Data& data) const
 			{
 				//data
-				const sections::Boundary boundary = m_section->boundary();
 				std::vector<math::Vec3> positions(m_draw_mesh + 1);
 				std::vector<math::Mat3> rotations(m_draw_mesh + 1);
 				//frames
 				draw_frames(data, positions.data(), rotations.data());
 				//update
-				if(data.m_what.volume() && boundary.outlines())
+				if(data.m_what.volume() && m_section->boundary().outlines())
 				{
-					draw_update_volume(data, boundary, positions.data(), rotations.data());
+					draw_update_volume(data, positions.data(), rotations.data());
 				}
 				else
 				{
@@ -170,16 +167,16 @@ namespace fea
 				data.m_index_edges += 2 * m_draw_mesh;
 				data.m_index_vertices += m_draw_mesh + 1;
 			}
-			void Beam::draw_update_volume(draw::Data& data, const sections::Boundary& boundary, const math::Vec3* positions, const math::Mat3* rotations) const
+			void Beam::draw_update_volume(draw::Data& data, const math::Vec3* positions, const math::Mat3* rotations) const
 			{
 				//data
 				const uint32_t nd = m_draw_mesh;
+				const sections::Boundary& boundary = m_section->boundary();
+				const std::vector<uint32_t>& triangles = boundary.triangles();
 				const uint32_t nl = boundary.outlines();
 				const uint32_t np = boundary.points().size() / 2;
 				const uint32_t nt = np + 2 * nl - 4;
 				const uint32_t vc = 2 * np * (nd + 1);
-				std::vector<uint32_t> triangles(3 * nt);
-				std::vector<canvas::vec2> vertices(np);
 				uint32_t* ibo_ptr_edges = data.m_ibo.data() + data.m_counter_dots + data.m_index_edges;
 				uint32_t* ibo_ptr_faces = data.m_ibo.data() + data.m_counter_dots + data.m_counter_edges + data.m_index_faces;
 				canvas::vertices::Model3D* vbo_ptr = (canvas::vertices::Model3D*) data.m_vbo.data() + data.m_index_vertices;
@@ -188,13 +185,6 @@ namespace fea
 					const math::Vec3 xp = positions[index] + rotations[index] * math::Vec3(0, point[0], point[1]);
 					return canvas::vec3(float(xp[0]), float(xp[1]), float(xp[2]));
 				};
-				//tessellation
-				for(uint32_t i = 0; i < np; i++)
-				{
-					vertices[i][0] = float(boundary.points()[2 * i + 0]);
-					vertices[i][1] = float(boundary.points()[2 * i + 1]);
-				}
-				canvas::objects::Tessellator(vertices.data(), boundary.offsets().data(), nl, triangles.data()).tessellate();
 				//sides
 				for(uint32_t i = 0; i < nl; i++)
 				{
