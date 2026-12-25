@@ -162,6 +162,10 @@ namespace fea
 		}
 
 		//analysis
+		bool DynamicLinear::linear(void) const
+		{
+			return true;
+		}
 		void DynamicLinear::check(void)
 		{
 			Solver::check();

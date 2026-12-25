@@ -33,12 +33,15 @@ namespace fea
 				static StrainMeasure strain_measure(void);
 				static StrainMeasure strain_measure(StrainMeasure);
 
+				uint32_t force_set(void) const override;
+
 			protected:
 				//analysis
 				void check(void) override;
 				void setup(void) override;
 				void update(void) override;
 				void restore(void) override;
+				void compute_forces(double*, const double*) override;
 
 				//draw
 				uint32_t draw_segments(const draw::Data&) const override;

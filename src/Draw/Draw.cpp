@@ -6,6 +6,8 @@
 
 #include "FEA/inc/Mesh/Mesh.hpp"
 #include "FEA/inc/Mesh/Nodes/DOF.hpp"
+#include "FEA/inc/Mesh/Elements/Force.hpp"
+#include "FEA/inc/Mesh/Elements/Element.hpp"
 
 #include "FEA/inc/Draw/Draw.hpp"
 #include "FEA/inc/Draw/Mesh.hpp"
@@ -27,15 +29,16 @@ namespace fea
 			m_mesh{new Mesh{this, model->mesh()}}, 
 			m_boundary{new Boundary{this, model->boundary()}}, 
 			m_geometry{new Geometry{this, model->geometry()}},
-			m_model{model}, m_scale{1.0f}, m_step{0}, m_state_min{0.0f}, m_state_max{0.0f}, m_dof{mesh::nodes::DOF::Translation_1}, m_palette{canvas::palettes::Palette::Type::Jet}
+			m_model{model}, m_scale{1.0f}, m_step{0}, m_state_min{0.0f}, m_state_max{0.0f}, m_dof{mesh::nodes::DOF::Translation_1}, m_force{mesh::elements::Force::Axial}, m_palette{canvas::palettes::Palette::Type::Jet}
 		{
 			//data
 			const uint32_t nn = model->mesh()->nodes().size();
+			const uint32_t ne = model->mesh()->elements().size();
 			const uint32_t ns = model->analysis()->solver()->draw_steps();
 			//mode
 			m_mode = nn ? Mode::Mesh : Mode::Geometry;
 			//allocate
-			m_state_data = new float[nn * ns];
+			m_state_data = new float[std::max(nn, ne) * ns];
 			m_positions_data = new float[3 * nn * ns];
 			m_rotations_data = new float[3 * nn * ns];
 			model->analysis()->solver()->draw_positions(m_positions_data, m_scale);
@@ -57,7 +60,9 @@ namespace fea
 		//data
 		Mode Draw::mode(Mode mode)
 		{
-			return m_mode = mode;
+			m_mode = mode;
+			compute_state();
+			return m_mode;
 		}
 		Mode Draw::mode(void) const
 		{
@@ -93,6 +98,17 @@ namespace fea
 			m_dof = dof;
 			compute_state();
 			return m_dof;
+		}
+
+		mesh::elements::Force Draw::force(void) const
+		{
+			return m_force;
+		}
+		mesh::elements::Force Draw::force(mesh::elements::Force force)
+		{
+			m_force = force;
+			compute_state();
+			return m_force;
 		}
 
 		float Draw::state_min(void) const
@@ -142,11 +158,13 @@ namespace fea
 
 		canvas::Color Draw::color_node(uint32_t index) const
 		{
-			return m_mode == Mode::ResultsNodes ? color_state(state(index)) : m_colors.nodes();
+			return m_mode == Mode::ResultsNodes ? color_state(state_node(index)) : m_colors.nodes();
 		}
-		canvas::Color Draw::color_element(uint32_t index_1, uint32_t index_2, float s) const
+		canvas::Color Draw::color_element(uint32_t index, uint32_t index_1, uint32_t index_2, float s) const
 		{
-			return m_mode == Mode::ResultsNodes ? color_state((1 - s) * state(index_1) + s * state(index_2)) : m_colors.elements();
+			return 
+				m_mode == Mode::ResultsNodes ? color_state((1 - s) * state_node(index_1) + s * state_node(index_2)) :
+				m_mode == Mode::ResultsElements && state_test(index) ? color_state(state_element(index)) : m_colors.elements();
 		}
 
 		const canvas::cameras::BoundingBox& Draw::bounding_box(void) const
@@ -195,6 +213,12 @@ namespace fea
 		//compute
 		void Draw::compute_state(void)
 		{
+			m_state_min = m_state_max = 0;
+			if(m_mode == Mode::ResultsNodes) compute_state_nodes();
+			if(m_mode == Mode::ResultsElements) compute_state_elements();
+		}
+		void Draw::compute_state_nodes(void)
+		{
 			//data
 			const uint32_t nn = m_model->mesh()->nodes().size();
 			const uint32_t ns = m_model->analysis()->solver()->draw_steps();
@@ -203,6 +227,26 @@ namespace fea
 			m_model->analysis()->solver()->draw_state(m_state_data, m_dof);
 			m_state_min = *std::min_element(m_state_data, m_state_data + nn * ns);
 			m_state_max = *std::max_element(m_state_data, m_state_data + nn * ns);
+		}
+		void Draw::compute_state_elements(void)
+		{
+			//data
+			bool test = false;
+			const uint32_t ne = m_model->mesh()->elements().size();
+			const uint32_t ns = m_model->analysis()->solver()->draw_steps();
+			//state
+			m_model->analysis()->solver()->draw_forces(m_state_data, m_force);
+			for(uint32_t i = 0; i < ne; i++)
+			{
+				if(!state_test(i)) continue;
+				for(uint32_t j = 0; j < ns; j++)
+				{
+					const float state = m_state_data[ne * j + i];
+					m_state_min = test ? std::min(m_state_min, state) : state;
+					m_state_max = test ? std::max(m_state_max, state) : state;
+					test = true;
+				}
+			}
 		}
 		void Draw::compute_bounding_box_mesh(void)
 		{
@@ -229,9 +273,17 @@ namespace fea
 		}
 
 		//data
-		float Draw::state(uint32_t index) const
+		bool Draw::state_test(uint32_t index) const
+		{
+			return m_model->mesh()->element(index)->force_set() & 1 << uint32_t(m_force);
+		}
+		float Draw::state_node(uint32_t index) const
 		{
 			return m_state_data[m_model->mesh()->nodes().size() * m_step + index];
+		}
+		float Draw::state_element(uint32_t index) const
+		{
+			return m_state_data[m_model->mesh()->elements().size() * m_step + index];
 		}
 		canvas::Color Draw::color_state(float state) const
 		{

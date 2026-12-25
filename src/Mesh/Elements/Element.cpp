@@ -54,6 +54,10 @@ namespace fea
 			{
 				return m_mesh->node(m_nodes[index] = node);
 			}
+			uint32_t Element::force_set(void) const
+			{
+				return 0;
+			}
 
 			//analysis
 			void Element::check(void)
@@ -86,6 +90,10 @@ namespace fea
 				return;
 			}
 			void Element::restore(void)
+			{
+				return;
+			}
+			void Element::compute_forces(double*, const double*)
 			{
 				return;
 			}

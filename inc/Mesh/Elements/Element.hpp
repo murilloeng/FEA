@@ -53,6 +53,7 @@ namespace fea
 				void append_node(uint32_t);
 				nodes::Node* node(uint32_t) const;
 				nodes::Node* node(uint32_t, uint32_t);
+				virtual uint32_t force_set(void) const;
 				virtual uint32_t dof_set(uint32_t) const = 0;
 
 			protected:
@@ -62,6 +63,7 @@ namespace fea
 				virtual void update(void);
 				virtual void restore(void);
 				virtual void compute(analysis::Data&) = 0;
+				virtual void compute_forces(double*, const double*);
 
 				//draw
 				virtual void draw_setup(draw::Data&) const;

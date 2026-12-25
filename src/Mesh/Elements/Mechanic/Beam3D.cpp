@@ -21,6 +21,7 @@
 #include "FEA/inc/Mesh/Mesh.hpp"
 #include "FEA/inc/Mesh/Nodes/DOF.hpp"
 #include "FEA/inc/Mesh/Nodes/Node.hpp"
+#include "FEA/inc/Mesh/Elements/Force.hpp"
 #include "FEA/inc/Analysis/Assembler/Data.hpp"
 #include "FEA/inc/Analysis/Assembler/Request.hpp"
 #include "FEA/inc/Mesh/Elements/Mechanic/Beam3D.hpp"
@@ -78,6 +79,16 @@ namespace fea
 				return m_curvature = curvature;
 			}
 
+			uint32_t Beam3D::force_set(void) const
+			{
+				return
+					1 << uint32_t(Force::Axial)|
+					1 << uint32_t(Force::Shear_2)|
+					1 << uint32_t(Force::Shear_3)|
+					1 << uint32_t(Force::Torsion)|
+					1 << uint32_t(Force::Bending_2)|
+					1 << uint32_t(Force::Bending_3);
+			}
 			uint32_t Beam3D::stress_set(void) const
 			{
 				return m_shear ?
@@ -211,6 +222,27 @@ namespace fea
 				{
 					(m_Lr * data.m_B.transpose() * data.m_ss).write(assembler_data.m_f);
 				}
+			}
+
+			void Beam3D::compute_forces(double* forces, const double* dx)
+			{
+				//section
+				Data data;
+				compute_strains(data);
+				compute_section(data);
+				//linear
+				if(dx)
+				{
+					compute_strains_gradient(data);
+					data.m_ss += data.m_Ks * data.m_B * math::Matrix<12, 1>(dx);
+				}
+				//forces
+				forces[uint32_t(Force::Axial)] = data.m_ss[0];
+				forces[uint32_t(Force::Shear_2)] = data.m_ss[1];
+				forces[uint32_t(Force::Shear_3)] = data.m_ss[2];
+				forces[uint32_t(Force::Torsion)] = data.m_ss[3];
+				forces[uint32_t(Force::Bending_2)] = data.m_ss[4];
+				forces[uint32_t(Force::Bending_3)] = data.m_ss[5];
 			}
 
 			//compute

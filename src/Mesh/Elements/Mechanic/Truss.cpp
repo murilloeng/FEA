@@ -10,7 +10,9 @@
 #include "FEA/inc/Draw/Draw.hpp"
 
 #include "FEA/inc/Mesh/Mesh.hpp"
+#include "FEA/inc/Mesh/Nodes/DOF.hpp"
 #include "FEA/inc/Mesh/Nodes/Node.hpp"
+#include "FEA/inc/Mesh/Elements/Force.hpp"
 #include "FEA/inc/Mesh/Elements/Mechanic/Truss.hpp"
 
 namespace fea
@@ -57,6 +59,11 @@ namespace fea
 				return m_strain_measure = strain_measure;
 			}
 
+			uint32_t Truss::force_set(void) const
+			{
+				return 1 << uint32_t(Force::Axial);
+			}
+
 			//analysis
 			void Truss::check(void)
 			{
@@ -78,6 +85,32 @@ namespace fea
 			void Truss::restore(void)
 			{
 				m_point.restore();
+			}
+			void Truss::compute_forces(double* forces, const double* dx)
+			{
+				//data
+				math::Vec3 xr(0, 0, 0);
+				const double A = m_section->area();
+				const uint32_t nd = m_dof_indexes.size() / 2;
+				for(uint32_t i = 0; i < nd; i++)
+				{
+					const nodes::DOF dof = nodes::DOF(i);
+					xr[i] = node(1)->position()[i] + node(1)->state(dof) - node(0)->position()[i] - node(0)->state(dof);
+				}
+				//strain
+				const double Ln = xr.norm();
+				const double em = elements::strain_measure(m_strain_measure, Ln / m_Lr);
+				const double eh = elements::strain_hessian(m_strain_measure, Ln / m_Lr);
+				const double eg = elements::strain_gradient(m_strain_measure, Ln / m_Lr);
+				//material
+				double sn, Cn;
+				((const materials::Uniaxial*) m_material)->return_mapping(sn, Cn, em, m_sr, m_point);
+				//force
+				double& fn = forces[uint32_t(Force::Axial)] = sn * A * eg;
+				//linear
+				if(!dx) return;
+				const double Kn = (Cn * eg * eg + sn * eh) * A / m_Lr;
+				for(uint32_t i = 0; i < nd; i++) fn += Kn * xr[i] / Ln * (dx[nd + i] - dx[i]);
 			}
 
 			//draw

@@ -1,6 +1,7 @@
 #pragma once
 
 //std
+#include <vector>
 #include <cstdint>
 
 //Math
@@ -18,6 +19,10 @@ namespace fea
 		namespace nodes
 		{
 			enum class DOF : uint32_t;
+		}
+		namespace elements
+		{
+			enum class Force : uint32_t;
 		}
 	}
 	namespace analysis
@@ -57,6 +62,7 @@ namespace fea
 			virtual uint32_t draw_steps(void) const;
 			virtual void draw_positions(float*, float) const;
 			virtual void draw_rotations(float*, float) const;
+			void draw_forces(float*, mesh::elements::Force) const;
 			virtual void draw_state(float*, mesh::nodes::DOF) const;
 
 		protected:
@@ -64,11 +70,14 @@ namespace fea
 			void check(void) override;
 			void setup(void) override;
 			void allocate(void) override;
+			void record_forces(uint32_t);
+			virtual bool linear(void) const;
 
 			//data
 			WatchDOF m_watch_dof;
 			double* m_eigenvalues;
 			double* m_eigenvectors;
+			std::vector<double> m_forces_data;
 			uint32_t m_load_combination;
 			static Analysis* m_analysis;
 			math::eigen::SparseSymStd m_eigen_std;

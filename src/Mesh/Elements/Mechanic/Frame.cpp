@@ -114,7 +114,7 @@ namespace fea
 				//colors
 				for(uint32_t i = 0; i <= nd; i++)
 				{
-					colors[i] = data.m_draw.color_element(m_nodes[0], m_nodes[1], float(i) / nd);
+					colors[i] = data.m_draw.color_element(m_index, m_nodes[0], m_nodes[1], float(i) / nd);
 				}
 				//update
 				if(data.m_what.volume() && m_section->boundary().outlines())

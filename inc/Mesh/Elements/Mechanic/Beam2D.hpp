@@ -40,6 +40,7 @@ namespace fea
 
 			private:
 				//data
+				uint32_t force_set(void) const override;
 				uint32_t stress_set(void) const override;
 				uint32_t dof_set(uint32_t) const override;
 
@@ -50,6 +51,7 @@ namespace fea
 				void check(void) override;
 				void setup(void) override;
 				void compute(analysis::Data&) override;
+				void compute_forces(double*, const double*) override;
 
 				//compute
 				void compute_shear(Data&);

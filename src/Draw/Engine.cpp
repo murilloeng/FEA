@@ -8,6 +8,8 @@
 #include "FEA/inc/Mesh/Mesh.hpp"
 #include "FEA/inc/Mesh/Nodes/DOF.hpp"
 #include "FEA/inc/Mesh/Nodes/Node.hpp"
+#include "FEA/inc/Mesh/Elements/Force.hpp"
+#include "FEA/inc/Mesh/Elements/Element.hpp"
 
 #include "FEA/inc/Draw/Draw.hpp"
 #include "FEA/inc/Draw/Engine.hpp"
@@ -177,7 +179,7 @@ namespace fea
 			m_palette->min(m_draw->state_min());
 			m_palette->max(m_draw->state_max());
 			m_palette->palette().type(m_draw->palette().type());
-			m_palette->visible(m_draw->mode() == Mode::ResultsNodes);
+			m_palette->visible(m_draw->mode() == Mode::ResultsNodes || m_draw->mode() == Mode::ResultsElements);
 		}
 		void Engine::setup_callbacks(void)
 		{
@@ -219,13 +221,47 @@ namespace fea
 			if(dof == uint32_t(mesh::nodes::DOF::Last))
 			{
 				engine->m_draw->mode(Mode::Mesh);
-				printf("state: none\n");
+				printf("State: none\n");
 			}
 			else
 			{
-				engine->m_draw->mode(Mode::ResultsNodes);
 				engine->m_draw->dof(mesh::nodes::DOF(dof));
-				printf("state: %s min: %+.2e max: %+.2e\n", names[dof], engine->m_draw->state_min(), engine->m_draw->state_max());
+				engine->m_draw->mode(Mode::ResultsNodes);
+				printf("State: %s min: %+.2e max: %+.2e\n", names[dof], engine->m_draw->state_min(), engine->m_draw->state_max());
+			}
+			//update
+			engine->setup_palette();
+			engine->m_scene->setup();
+			engine->m_scene->update();
+		}
+		void Engine::update_forces(GLFWwindow* window)
+		{
+			//data
+			uint32_t force_set = 0;
+			Engine *engine = (Engine*) glfwGetWindowUserPointer(window);
+			const char* names[] = {
+				"Axial", "Shear 2", "Shear 3", "Torsion", "Bending 2", "Bending 3"
+			};
+			//check
+			if(engine->m_draw->mode() == Mode::Geometry) return;
+			//force
+			for(const mesh::elements::Element* element : engine->m_model->mesh()->elements())
+			{
+				force_set |= element->force_set();
+			}
+			uint32_t force = engine->m_draw->mode() == Mode::ResultsElements ? uint32_t(engine->m_draw->force()) + 1 : 0;
+			while(force < uint32_t(mesh::elements::Force::Last) && ~force_set & 1 << force) force++;
+			//state
+			if(force == uint32_t(mesh::elements::Force::Last))
+			{
+				engine->m_draw->mode(Mode::Mesh);
+				printf("State: none\n");
+			}
+			else
+			{
+				engine->m_draw->force(mesh::elements::Force(force));
+				engine->m_draw->mode(Mode::ResultsElements);
+				printf("State: %s min: %+.2e max: %+.2e\n", names[force], engine->m_draw->state_min(), engine->m_draw->state_max());
 			}
 			//update
 			engine->setup_palette();
@@ -466,8 +502,10 @@ namespace fea
 			Engine *engine = (Engine*) glfwGetWindowUserPointer(window);
 			//play
 			if(shift && key == GLFW_KEY_P) update_playing(window);
+			//results
+			else if(control && shift && key == GLFW_KEY_N) update_state(window);
+			else if(control && shift && key == GLFW_KEY_E) update_forces(window);
 			//what
-			else if(shift && key == GLFW_KEY_D) update_state(window);
 			else if(shift && key == GLFW_KEY_N) update_nodes(window);
 			else if(shift && key == GLFW_KEY_L) update_loads(window);
 			else if(shift && key == GLFW_KEY_E) update_elements(window);

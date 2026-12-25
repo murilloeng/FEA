@@ -32,6 +32,10 @@ namespace fea
 			void draw_rotations(float*, float) const override;
 			void draw_state(float*, mesh::nodes::DOF) const override;
 
+		protected:
+			//analysis
+			bool linear(void) const override;
+
 			//friends
 			friend class fea::analysis::Analysis;
 		};

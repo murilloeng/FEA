@@ -36,6 +36,7 @@ namespace fea
 				throw std::runtime_error("Error: Static Linear solver failed to solve the linear system!");
 			}
 			for(uint32_t i = 0; i < m_size; i++) m_x_new[i] = m_x_old[i] + m_dx[i];
+			record_forces(1);
 			//print
 			print();
 		}
@@ -62,6 +63,12 @@ namespace fea
 		uint32_t StaticLinear::tangents_set(void) const
 		{
 			return 1 << uint32_t(math::solvers::Solver::Tangent::K);
+		}
+
+		//analysis
+		bool StaticLinear::linear(void) const
+		{
+			return true;
 		}
 
 		//draw

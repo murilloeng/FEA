@@ -20,6 +20,7 @@
 #include "FEA/inc/Mesh/Mesh.hpp"
 #include "FEA/inc/Mesh/Nodes/DOF.hpp"
 #include "FEA/inc/Mesh/Nodes/Node.hpp"
+#include "FEA/inc/Mesh/Elements/Force.hpp"
 #include "FEA/inc/Mesh/Elements/Element.hpp"
 
 #include "FEA/inc/Boundary/Boundary.hpp"
@@ -405,6 +406,27 @@ namespace fea
 			}
 		}
 
+		void Assembler::assemble_forces(double* forces, bool linear)
+		{
+			//data
+			std::vector<double> dx(m_dof_local);
+			std::vector<double> xr(m_dof_unknow, 0);
+			double* x = m_analysis->solver()->m_x_new;
+			const uint32_t nf = uint32_t(mesh::elements::Force::Last);
+			//linear: forces are linearized at the reference state
+			if(linear) m_analysis->solver()->m_x_new = xr.data();
+			//elements
+			for(mesh::elements::Element* element : m_analysis->m_model->m_mesh->m_elements)
+			{
+				for(uint32_t i = 0; i < element->m_dof_indexes.size(); i++)
+				{
+					const uint32_t dof_index = element->m_dof_indexes[i];
+					dx[i] = dof_index < m_dof_unknow ? x[dof_index] : 0;
+				}
+				element->compute_forces(forces + nf * element->m_index, linear ? dx.data() : nullptr);
+			}
+			m_analysis->solver()->m_x_new = x;
+		}
 		void Assembler::assemble_moment(double* f, const mesh::nodes::Node* node, uint32_t index, double value, double scale)
 		{
 			//spatial moment on material rotation increments: f = J(t)' * Q' * m, K = -d(f) / dt

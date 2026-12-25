@@ -6,6 +6,7 @@
 
 #include "FEA/inc/Mesh/Mesh.hpp"
 #include "FEA/inc/Mesh/Nodes/Node.hpp"
+#include "FEA/inc/Mesh/Elements/Force.hpp"
 
 #include "FEA/inc/Analysis/Analysis.hpp"
 #include "FEA/inc/Analysis/Solvers/Solver.hpp"
@@ -84,6 +85,19 @@ namespace fea
 		{
 			memset(rotations_data, 0, 3 * m_analysis->model()->mesh()->nodes().size() * sizeof(float));
 		}
+		void Solver::draw_forces(float* forces_data, mesh::elements::Force force) const
+		{
+			//data
+			const uint32_t ns = draw_steps();
+			const uint32_t nf = uint32_t(mesh::elements::Force::Last);
+			const uint32_t ne = m_analysis->model()->mesh()->elements().size();
+			//forces
+			for(uint32_t i = 0; i < ns * ne; i++)
+			{
+				const uint32_t index = nf * i + uint32_t(force);
+				forces_data[i] = index < m_forces_data.size() ? float(m_forces_data[index]) : 0;
+			}
+		}
 		void Solver::draw_state(float* state_data, mesh::nodes::DOF dof) const
 		{
 			memset(state_data, 0, m_analysis->model()->mesh()->nodes().size() * sizeof(float));
@@ -112,10 +126,24 @@ namespace fea
 			m_eigenvalues = new double[nu];
 			m_eigenvectors = new double[nu * nm];
 			//allocate
+			m_forces_data.clear();
 			math::solvers::Solver::allocate(nu);
 			memset(m_x_old, 0, m_size * sizeof(double));
 			if(m_v_old) memset(m_v_old, 0, m_size * sizeof(double));
 			if(m_a_old) memset(m_a_old, 0, m_size * sizeof(double));
+		}
+		bool Solver::linear(void) const
+		{
+			return false;
+		}
+		void Solver::record_forces(uint32_t step)
+		{
+			//data
+			const uint32_t nf = uint32_t(mesh::elements::Force::Last);
+			const uint32_t ne = m_analysis->model()->mesh()->elements().size();
+			//record
+			m_forces_data.resize(nf * ne * (step + 1), 0);
+			m_analysis->assembler()->assemble_forces(m_forces_data.data() + nf * ne * step, linear());
 		}
 
 		//static

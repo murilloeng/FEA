@@ -23,6 +23,10 @@ namespace fea
 		{
 			enum class DOF : uint32_t;
 		}
+		namespace elements
+		{
+			enum class Force : uint32_t;
+		}
 	}
 	namespace draw
 	{
@@ -62,6 +66,9 @@ namespace fea
 			mesh::nodes::DOF dof(void) const;
 			mesh::nodes::DOF dof(mesh::nodes::DOF);
 
+			mesh::elements::Force force(void) const;
+			mesh::elements::Force force(mesh::elements::Force);
+
 			What& what(void);
 			const What& what(void) const;
 
@@ -75,7 +82,7 @@ namespace fea
 			const canvas::palettes::Palette& palette(void) const;
 
 			canvas::Color color_node(uint32_t) const;
-			canvas::Color color_element(uint32_t, uint32_t, float) const;
+			canvas::Color color_element(uint32_t, uint32_t, uint32_t, float) const;
 
 			const canvas::cameras::BoundingBox& bounding_box(void) const;
 
@@ -87,11 +94,15 @@ namespace fea
 
 			//compute
 			void compute_state(void);
+			void compute_state_nodes(void);
+			void compute_state_elements(void);
 			void compute_bounding_box_mesh(void);
 			void compute_bounding_box_geometry(void);
 
 			//data
-			float state(uint32_t) const;
+			bool state_test(uint32_t) const;
+			float state_node(uint32_t) const;
+			float state_element(uint32_t) const;
 			canvas::Color color_state(float) const;
 			const float* position(uint32_t) const;
 			const float* rotation(uint32_t) const;
@@ -116,6 +127,7 @@ namespace fea
 			float m_state_max;
 			float* m_state_data;
 			mesh::nodes::DOF m_dof;
+			mesh::elements::Force m_force;
 			
 			canvas::palettes::Palette m_palette;
 			canvas::cameras::BoundingBox m_bounding_box_mesh;

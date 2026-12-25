@@ -40,6 +40,7 @@ namespace fea
 
 		private:
 			//analysis
+			bool linear(void) const override;
 			void check(void) override;
 			void setup(void) override;
 			void print(void) override;

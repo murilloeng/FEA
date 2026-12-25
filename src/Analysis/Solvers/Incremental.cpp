@@ -150,6 +150,7 @@ namespace fea
 		{
 			typedef mesh::nodes::DOF dof;
 			math::solvers::Incremental::record();
+			record_forces(m_step);
 			if(~states_set() & 1 << uint32_t(State::x)) return;
 			const uint32_t nu = m_analysis->assembler()->dof_unknow();
 			const mesh::nodes::DOF dofs[] = {dof::Rotation_1, dof::Rotation_2, dof::Rotation_3};
