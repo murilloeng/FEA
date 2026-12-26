@@ -13,6 +13,7 @@ namespace test
 		}
 		namespace dynamic_nonlinear
 		{
+			void hanging_chain(void);
 			void spherical_pendulum(void);
 		}
 	}

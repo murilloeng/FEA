@@ -16,7 +16,7 @@ int main(void)
 	try
 	{
 		//test
-		test::truss3D::dynamic_nonlinear::spherical_pendulum();
+		test::truss2D::dynamic_nonlinear::von_mises_snap_through();
 	}
 	catch(const std::exception& exception)
 	{
