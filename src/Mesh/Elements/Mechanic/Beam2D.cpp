@@ -133,6 +133,7 @@ namespace fea
 				{
 					(m_Lr * data.m_B.transpose() * data.m_ss).write(assembler_data.m_f);
 				}
+				compute_inertia(assembler_data);
 			}
 
 			void Beam2D::compute_forces(double* forces, const double* dx)
@@ -275,6 +276,46 @@ namespace fea
 				data.m_B(0, 5) = +qr / f0 / 2 - pr * f1 / f0 / f0 / 2;
 				data.m_B(1, 2) = -pr / f0 / 2 + qr * f1 / f0 / f0 / 2;
 				data.m_B(1, 5) = -pr / f0 / 2 - qr * f1 / f0 / f0 / 2;
+			}
+			void Beam2D::compute_inertia(analysis::Data& data) const
+			{
+				//data
+				const nodes::DOF dofs[] = {du1, du2, dt3};
+				const double r = m_material->specific_mass();
+				const double A = m_section->area();
+				const double I = m_section->inertia(1);
+				const double m[] = {r * A * m_Lr, r * A * m_Lr, r * I * m_Lr};
+				//kinetic energy
+				if(data.m_request->m_T)
+				{
+					data.m_T = 0;
+					for(uint32_t i = 0; i < 3; i++)
+					{
+						const double v1 = node(0)->velocity(dofs[i]);
+						const double v2 = node(1)->velocity(dofs[i]);
+						data.m_T += m[i] * (v1 * v1 + v1 * v2 + v2 * v2) / 6;
+					}
+				}
+				//inertial force
+				if(data.m_request->m_f && data.m_request->m_time)
+				{
+					for(uint32_t i = 0; i < 3; i++)
+					{
+						const double a1 = node(0)->acceleration(dofs[i]);
+						const double a2 = node(1)->acceleration(dofs[i]);
+						data.m_f[i + 0] += m[i] * (2 * a1 + a2) / 6;
+						data.m_f[i + 3] += m[i] * (a1 + 2 * a2) / 6;
+					}
+				}
+				//tangents
+				for(uint32_t i = 0; i < 6; i++)
+				{
+					for(uint32_t j = 0; j < 6; j++)
+					{
+						if(data.m_request->m_C) data.m_C[i + 6 * j] = 0;
+						if(data.m_request->m_M) data.m_M[i + 6 * j] = i == j ? m[i % 3] / 3 : i % 3 == j % 3 ? m[i % 3] / 6 : 0;
+					}
+				}
 			}
 
 			//draw

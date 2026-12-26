@@ -16,7 +16,7 @@ int main(void)
 	try
 	{
 		//test
-		test::truss3D::dynamic_nonlinear::conical_pendulum();
+		test::beam2D::dynamic_nonlinear::flying_spaghetti();
 	}
 	catch(const std::exception& exception)
 	{

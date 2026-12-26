@@ -59,6 +59,7 @@ namespace fea
 				void compute_strains(Data&);
 				void compute_strains_hessian(Data&);
 				void compute_strains_gradient(Data&);
+				void compute_inertia(analysis::Data&) const;
 
 				//data
 				double m_qr;
