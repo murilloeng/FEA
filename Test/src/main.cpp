@@ -16,7 +16,7 @@ int main(void)
 	try
 	{
 		//test
-		test::beam2D::dynamic_nonlinear::flying_spaghetti();
+		test::beam3D::dynamic_nonlinear::flying_ring();
 	}
 	catch(const std::exception& exception)
 	{

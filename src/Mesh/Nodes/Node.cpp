@@ -164,15 +164,54 @@ namespace fea
 			math::ASO3 Node::rotation_aso3(void) const
 			{
 				//data
-				double* x = m_mesh->model()->analysis()->solver()->state_new();
+				math::Vec3 t(0, 0, 0);
+				if(!m_rotation) return math::ASO3(t);
+				const DOF dofs[] = {DOF::Rotation_1, DOF::Rotation_2, DOF::Rotation_3};
 				const uint32_t nu = m_mesh->model()->analysis()->assembler()->dof_unknow();
-				const uint32_t id = math::bit_index(m_dof_set, 1 << uint32_t(DOF::Rotation_1));
+				//increment: prescribed components are relative to the last converged state
+				for(uint32_t i = 0; i < 3; i++)
+				{
+					t[i] = state(dofs[i]);
+					if(dof_index(dofs[i]) >= nu) t[i] -= m_rotation_state[i];
+				}
+				//prescribed rotation vector
+				if(rotation_prescribed())
+				{
+					for(uint32_t i = 0; i < 3; i++) t[i] = state(dofs[i]);
+					return (m_rotation->inverse() * math::ASO3(t).exp()).log();
+				}
 				//return
-				return math::ASO3(
-					m_rotation && m_dof_indexes[id + 0] < nu ? x[m_dof_indexes[id + 0]] : 0,
-					m_rotation && m_dof_indexes[id + 1] < nu ? x[m_dof_indexes[id + 1]] : 0,
-					m_rotation && m_dof_indexes[id + 2] < nu ? x[m_dof_indexes[id + 2]] : 0
-				);
+				return math::ASO3(t);
+			}
+			math::Vec3 Node::angular_velocity(void) const
+			{
+				//data
+				const math::Vec3 w(velocity(DOF::Rotation_1), velocity(DOF::Rotation_2), velocity(DOF::Rotation_3));
+				if(!rotation_prescribed()) return w;
+				//prescribed rotation vector
+				const math::ASO3 t(state(DOF::Rotation_1), state(DOF::Rotation_2), state(DOF::Rotation_3));
+				return t.jacobian() * w;
+			}
+			math::Vec3 Node::angular_acceleration(void) const
+			{
+				//data
+				const math::Vec3 a(acceleration(DOF::Rotation_1), acceleration(DOF::Rotation_2), acceleration(DOF::Rotation_3));
+				if(!rotation_prescribed()) return a;
+				//prescribed rotation vector: d(J(t) * w) / dt = -d(J(-t)' * w) / d(-t)
+				const math::Vec3 w(velocity(DOF::Rotation_1), velocity(DOF::Rotation_2), velocity(DOF::Rotation_3));
+				const math::ASO3 t(state(DOF::Rotation_1), state(DOF::Rotation_2), state(DOF::Rotation_3));
+				return t.jacobian() * a - (-t).jacobian_gradient(w) * w;
+			}
+
+			//rotation
+			bool Node::rotation_prescribed(void) const
+			{
+				const uint32_t nu = m_mesh->model()->analysis()->assembler()->dof_unknow();
+				return 
+					m_rotation &&
+					dof_index(DOF::Rotation_1) >= nu &&
+					dof_index(DOF::Rotation_2) >= nu &&
+					dof_index(DOF::Rotation_3) >= nu;
 			}
 
 			//analysis
@@ -188,11 +227,16 @@ namespace fea
 				{
 					delete m_rotation;
 					m_rotation = new math::GSO3;
+					memset(m_rotation_state, 0, sizeof(m_rotation_state));
 				}
 			}
 			void Node::update(void)
 			{
-				if(m_rotation) *m_rotation = rotation_gso3();
+				if(!m_rotation) return;
+				*m_rotation = rotation_gso3();
+				m_rotation_state[0] = state(DOF::Rotation_1);
+				m_rotation_state[1] = state(DOF::Rotation_2);
+				m_rotation_state[2] = state(DOF::Rotation_3);
 			}
 			void Node::restore(void)
 			{

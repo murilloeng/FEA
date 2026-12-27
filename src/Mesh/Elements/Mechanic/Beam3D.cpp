@@ -1,4 +1,6 @@
 //std
+#include <cmath>
+#include <cstring>
 #include <stdexcept>
 
 //Math
@@ -222,6 +224,7 @@ namespace fea
 				{
 					(m_Lr * data.m_B.transpose() * data.m_ss).write(assembler_data.m_f);
 				}
+				compute_inertia(assembler_data);
 			}
 
 			void Beam3D::compute_forces(double* forces, const double* dx)
@@ -379,6 +382,80 @@ namespace fea
 				data.m_B.span<3, 3>(3, 3) = -Jit * Rr1t * T1 / m_Lr;
 				data.m_B.span<3, 3>(0, 9) = +Gi * Ji * Rr2t * T2 / m_Lr;
 				data.m_B.span<3, 3>(0, 3) = (Jit * Xr - Gi * Jit) * Rr1t * T1 / m_Lr;
+			}
+			void Beam3D::compute_inertia(analysis::Data& data) const
+			{
+				//data
+				const double r = m_material->specific_mass();
+				const double I2 = m_section->inertia(0);
+				const double I3 = m_section->inertia(1);
+				const double m = r * m_section->area() * m_Lr;
+				const nodes::DOF dofs[] = {du1, du2, du3};
+				const math::Mat3 Rr[] = {m_Rr1, m_Rr2};
+				const math::Mat3 Js = {{r * (I2 + I3), 0, 0}, {0, r * I2, 0}, {0, 0, r * I3}};
+				const math::Vec3 w[] = {Rr[0].transpose() * node(0)->angular_velocity(), Rr[1].transpose() * node(1)->angular_velocity()};
+				//setup
+				if(data.m_request->m_T) data.m_T = 0;
+				if(data.m_request->m_C) memset(data.m_C, 0, 144 * sizeof(double));
+				if(data.m_request->m_M) memset(data.m_M, 0, 144 * sizeof(double));
+				//translation
+				for(uint32_t i = 0; i < 2; i++)
+				{
+					for(uint32_t j = 0; j < 2; j++)
+					{
+						const double mij = i == j ? m / 3 : m / 6;
+						for(uint32_t k = 0; k < 3; k++)
+						{
+							if(data.m_request->m_M) data.m_M[6 * i + k + 12 * (6 * j + k)] = mij;
+							if(data.m_request->m_T) data.m_T += mij * node(i)->velocity(dofs[k]) * node(j)->velocity(dofs[k]) / 2;
+							if(data.m_request->m_f && data.m_request->m_time) data.m_f[6 * i + k] += mij * node(j)->acceleration(dofs[k]);
+						}
+					}
+				}
+				//rotation
+				if(!data.m_request->m_time) return;
+				const math::Mat3 T[] = {node(0)->rotation_aso3().jacobian(), node(1)->rotation_aso3().jacobian()};
+				const math::Vec3 a[] = {Rr[0].transpose() * node(0)->angular_acceleration(), Rr[1].transpose() * node(1)->angular_acceleration()};
+				for(uint32_t q = 0; q < 2; q++)
+				{
+					//point
+					const double s = q == 0 ? -1 / sqrt(3) : +1 / sqrt(3);
+					const double N[] = {(1 - s) / 2, (1 + s) / 2};
+					const math::Vec3 wq = N[0] * w[0] + N[1] * w[1];
+					const math::Vec3 aq = N[0] * a[0] + N[1] * a[1];
+					const math::Vec3 mq = m_Lr / 2 * (Js * aq + wq.cross(Js * wq));
+					const math::Mat3 Gq = m_Lr / 2 * (wq.spin() * Js - math::Vec3(Js * wq).spin());
+					if(data.m_request->m_T) data.m_T += m_Lr / 4 * wq.inner(Js * wq);
+					for(uint32_t i = 0; i < 2; i++)
+					{
+						//force
+						const math::Mat3 Ai = N[i] * T[i].transpose() * Rr[i];
+						const math::Vec3 fi = Ai * mq;
+						const math::Mat3 Ki = node(i)->rotation_aso3().jacobian_gradient(N[i] * Rr[i] * mq);
+						for(uint32_t k = 0; k < 3; k++)
+						{
+							if(data.m_request->m_f) data.m_f[6 * i + 3 + k] += fi[k];
+							for(uint32_t l = 0; l < 3; l++)
+							{
+								if(data.m_request->m_K) data.m_K[6 * i + 3 + k + 12 * (6 * i + 3 + l)] += Ki(k, l);
+							}
+						}
+						//tangents
+						for(uint32_t j = 0; j < 2; j++)
+						{
+							const math::Mat3 Cij = N[j] * Ai * Gq * Rr[j].transpose();
+							const math::Mat3 Mij = m_Lr / 2 * N[j] * Ai * Js * Rr[j].transpose();
+							for(uint32_t k = 0; k < 3; k++)
+							{
+								for(uint32_t l = 0; l < 3; l++)
+								{
+									if(data.m_request->m_C) data.m_C[6 * i + 3 + k + 12 * (6 * j + 3 + l)] += Cij(k, l);
+									if(data.m_request->m_M) data.m_M[6 * i + 3 + k + 12 * (6 * j + 3 + l)] += Mij(k, l);
+								}
+							}
+						}
+					}
+				}
 			}
 		}
 	}

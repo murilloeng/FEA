@@ -1,10 +1,12 @@
 //std
+#include <map>
 #include <cstring>
 
 //FEA
 #include "FEA/inc/Model.hpp"
 
 #include "FEA/inc/Mesh/Mesh.hpp"
+#include "FEA/inc/Mesh/Nodes/DOF.hpp"
 #include "FEA/inc/Mesh/Nodes/Node.hpp"
 #include "FEA/inc/Mesh/Elements/Force.hpp"
 
@@ -142,11 +144,21 @@ namespace fea
 			//dynamic solvers only
 			if(!m_v_old) return;
 			const uint32_t nu = m_analysis->m_assembler->dof_unknow();
+			std::map<mesh::nodes::Node*, math::Vec3> rotations;
 			for(const boundary::Initial* initial : m_analysis->model()->boundary()->initials())
 			{
-				const uint32_t dof_index = initial->node()->dof_index(initial->dof());
-				if(dof_index < nu) m_x_old[dof_index] = initial->state();
-				if(dof_index < nu) m_v_old[dof_index] = initial->velocity();
+				mesh::nodes::Node* node = initial->node();
+				const uint32_t dof_index = node->dof_index(initial->dof());
+				const uint32_t ir = uint32_t(initial->dof()) - uint32_t(mesh::nodes::DOF::Rotation_1);
+				if(dof_index >= nu) continue;
+				m_v_old[dof_index] = initial->velocity();
+				if(!node->m_rotation || ir > 2) m_x_old[dof_index] = initial->state();
+				else rotations.try_emplace(node, 0., 0., 0.).first->second[ir] = initial->state();
+			}
+			//rotations in space: the state is the increment from the node rotation
+			for(const std::pair<mesh::nodes::Node* const, math::Vec3>& rotation : rotations)
+			{
+				*rotation.first->m_rotation = math::ASO3(rotation.second).exp();
 			}
 		}
 		bool Solver::linear(void) const

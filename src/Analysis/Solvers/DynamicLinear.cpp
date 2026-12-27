@@ -193,9 +193,11 @@ namespace fea
 			m_analysis->assembler()->request().m_C = true;
 			m_analysis->assembler()->request().m_M = true;
 			m_analysis->assembler()->request().m_time = true;
-			//setup
+			//setup: linearized at rest, the initial velocities only contribute with the damping forces
 			reset();
+			memset(m_v_new, 0, m_size * sizeof(double));
 			m_analysis->assembler()->assemble();
+			memcpy(m_v_new, m_v_old, m_size * sizeof(double));
 			m_analysis->assembler()->request().m_K = false;
 			m_analysis->assembler()->request().m_C = false;
 			m_analysis->assembler()->request().m_M = false;
@@ -203,6 +205,13 @@ namespace fea
 			for(uint32_t i = 0; i < m_size; i++)
 			{
 				m_r[i] = m_fe[i] - m_fi[i];
+			}
+			for(uint32_t j = 0; j < m_size; j++)
+			{
+				for(int32_t k = m_cols_map[j]; k < m_cols_map[j + 1]; k++)
+				{
+					m_r[m_rows_map[k]] -= m_C[k] * m_v_old[j];
+				}
 			}
 			if(!math::solvers::Solver::solve(m_M, m_r, m_a_new))
 			{

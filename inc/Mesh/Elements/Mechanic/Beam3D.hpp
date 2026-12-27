@@ -62,6 +62,7 @@ namespace fea
 				void compute_strains(Data&);
 				void compute_strains_hessian(Data&);
 				void compute_strains_gradient(Data&);
+				void compute_inertia(analysis::Data&) const;
 
 				//data
 				math::Mat6 m_Ks;

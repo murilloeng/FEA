@@ -4,7 +4,6 @@ namespace test
 {
 	namespace beam2D
 	{
-		void test(void);
 		namespace static_nonlinear
 		{
 			namespace elastic

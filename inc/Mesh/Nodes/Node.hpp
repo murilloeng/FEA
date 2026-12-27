@@ -25,6 +25,7 @@ namespace fea
 	}
 	namespace analysis
 	{
+		class Solver;
 		class Analysis;
 		class Assembler;
 		class Incremental;
@@ -72,6 +73,8 @@ namespace fea
 				math::GSO3 rotation_old(void) const;
 				math::GSO3 rotation_gso3(void) const;
 				math::ASO3 rotation_aso3(void) const;
+				math::Vec3 angular_velocity(void) const;
+				math::Vec3 angular_acceleration(void) const;
 
 			private:
 				//analysis
@@ -79,6 +82,9 @@ namespace fea
 				void update(void);
 				void restore(void);
 				void dof_setup(uint32_t&);
+
+				//rotation
+				bool rotation_prescribed(void) const;
 
 				//operators
 				Node& operator=(const Node&) = delete;
@@ -89,11 +95,13 @@ namespace fea
 				static Mesh* m_mesh;
 				double m_position[3];
 				math::GSO3* m_rotation;
+				double m_rotation_state[3];
 				std::vector<uint32_t> m_dof_indexes;
 
 				//friends
 				friend class fea::mesh::Mesh;
 				friend class fea::boundary::Boundary;
+				friend class fea::analysis::Solver;
 				friend class fea::analysis::Analysis;
 				friend class fea::analysis::Assembler;
 				friend class fea::analysis::Incremental;
