@@ -45,6 +45,7 @@ namespace fea
 			//types
 			typedef std::function<void(double*, const double*)> Gradient;
 			typedef std::function<void(double&, const double*)> Function;
+			typedef std::function<void(double*, double*, double*, const double*, const double*)> Motion;
 
 		public:
 			//data
@@ -53,6 +54,9 @@ namespace fea
 
 			static double alpha(void);
 			static double alpha(double);
+
+			Motion motion(Motion);
+			Motion motion(void) const;
 
 			Gradient third(Gradient);
 			Gradient third(void) const;
@@ -82,6 +86,7 @@ namespace fea
 			void acceleration(double*) const;
 
 			//data
+			Motion m_motion;
 			uint32_t m_index;
 			Gradient m_third;
 			Gradient m_hessian;

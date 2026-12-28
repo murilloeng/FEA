@@ -4,11 +4,20 @@ namespace test
 {
 	namespace rigid2D
 	{
-		void linear_bar(void);
-		void spring_bending(void);
-		void double_pendulum(void);
-		void single_pendulum(void);
-		void spring_buckling(void);
-		void linear_base_motion(void);
+		namespace static_nonlinear
+		{
+			void spring_bending(void);
+			void spring_buckling(void);
+		}
+		namespace dynamic_linear
+		{
+			void linear_bar(void);
+			void linear_base_motion(void);
+		}
+		namespace dynamic_nonlinear
+		{
+			void double_pendulum(void);
+			void single_pendulum(void);
+		}
 	}
 }

@@ -336,8 +336,9 @@ namespace fea
 			double* f = m_analysis->solver()->m_fi;
 			double* x = m_analysis->solver()->m_x_new;
 			double* a = m_analysis->solver()->m_a_new;
-			const double bc = boundary::Constraint::m_beta;
-			const double ac = boundary::Constraint::m_alpha;
+			const double dt = m_analysis->solver()->m_dt;
+			const double be = boundary::Constraint::m_beta < 0 && m_request.m_time ? 3 / dt : boundary::Constraint::m_beta;
+			const double ac = boundary::Constraint::m_alpha < 0 && m_request.m_time ? 3 / dt : boundary::Constraint::m_alpha;
 			for(const boundary::Constraint* constraint : m_analysis->m_model->m_boundary->m_constraints)
 			{
 				//data
@@ -346,7 +347,6 @@ namespace fea
 				constraint->m_gradient(m_data.m_f, m_data.m_x);
 				constraint->m_function(m_data.m_U, m_data.m_x);
 				const uint32_t nd = constraint->m_dof_indexes.size();
-				if(constraint->m_third) constraint->m_third(m_data.m_A, m_data.m_x);
 				//assemble
 				if(!m_request.m_time)
 				{
@@ -364,28 +364,45 @@ namespace fea
 				}
 				else
 				{
+					//data
 					double gc = 0, hc = 0;
+					std::vector<double> ab(nd);
+					std::vector<double> bc(nd);
 					std::vector<double> cc(nd);
 					std::vector<double> kc(nd);
 					constraint->velocity(m_data.m_v);
 					constraint->acceleration(m_data.m_a);
+					for(uint32_t i = 0; i < nd; i++) ab[i] = m_data.m_a[i] + 2 * ac * m_data.m_v[i];
+					//motion
+					if(constraint->m_motion)
+					{
+						constraint->m_motion(bc.data(), cc.data(), kc.data(), m_data.m_v, ab.data());
+					}
+					else
+					{
+						constraint->m_third(m_data.m_A, m_data.m_x);
+						for(uint32_t i = 0; i < nd; i++)
+						{
+							bc[i] = m_data.m_f[i];
+							for(uint32_t j = 0; j < nd; j++)
+							{
+								kc[i] += m_data.m_K[j + nd * i] * ab[j];
+								cc[i] += (m_data.m_K[i + nd * j] + m_data.m_K[j + nd * i]) * m_data.m_v[j];
+								for(uint32_t k = 0; k < nd; k++) kc[i] += m_data.m_A[j + nd * k + nd * nd * i] * m_data.m_v[j] * m_data.m_v[k];
+							}
+						}
+					}
+					//assemble
 					for(uint32_t i = 0; i < nd; i++)
 					{
-						cc[i] = 2 * ac * m_data.m_f[i];
-						kc[i] = bc * bc * m_data.m_f[i];
-						gc += m_data.m_f[i] * m_data.m_v[i];
-						hc += m_data.m_f[i] * m_data.m_a[i];
-						for(uint32_t j = 0; j < nd; j++)
-						{
-							hc += m_data.m_K[i + nd * j] * m_data.m_v[i] * m_data.m_v[j];
-							cc[i] += (m_data.m_K[i + nd * j] + m_data.m_K[j + nd * i]) * m_data.m_v[j];
-							kc[i] += m_data.m_K[j + nd * i] * (m_data.m_a[j] + 2 * ac * m_data.m_v[j]);
-							for(uint32_t k = 0; k < nd; k++) kc[i] += m_data.m_A[j + nd * k + nd * nd * i] * m_data.m_v[j] * m_data.m_v[k];
-						}
+						gc += bc[i] * m_data.m_v[i];
+						hc += bc[i] * m_data.m_a[i] + cc[i] * m_data.m_v[i] / 2;
+						cc[i] += 2 * ac * bc[i];
+						kc[i] += be * be * m_data.m_f[i];
 					}
 					if(m_request.m_f)
 					{
-						f[constraint->m_dof_index] = hc + 2 * ac * gc + bc * bc * m_data.m_U;
+						f[constraint->m_dof_index] = hc + 2 * ac * gc + be * be * m_data.m_U;
 						assemble_vector(f, m_data.m_f, constraint->m_dof_indexes, a[constraint->m_dof_index]);
 					}
 					if(m_request.m_C)
@@ -399,7 +416,7 @@ namespace fea
 					}
 					if(m_request.m_M)
 					{
-						assemble_matrix(M, m_data.m_f, constraint->m_dof_index, constraint->m_dof_indexes);
+						assemble_matrix(M, bc.data(), constraint->m_dof_index, constraint->m_dof_indexes);
 						assemble_matrix(M, m_data.m_f, constraint->m_dof_indexes, constraint->m_dof_index);
 					}
 				}

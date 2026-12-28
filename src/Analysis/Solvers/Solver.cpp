@@ -158,7 +158,11 @@ namespace fea
 			//rotations in space: the state is the increment from the node rotation
 			for(const std::pair<mesh::nodes::Node* const, math::Vec3>& rotation : rotations)
 			{
-				*rotation.first->m_rotation = math::ASO3(rotation.second).exp();
+				for(mesh::nodes::Node* node : m_analysis->model()->mesh()->nodes())
+				{
+					if(!node->m_rotation || node->dof_index(mesh::nodes::DOF::Rotation_1) != rotation.first->dof_index(mesh::nodes::DOF::Rotation_1)) continue;
+					*node->m_rotation = math::ASO3(rotation.second).exp();
+				}
 			}
 		}
 		bool Solver::linear(void) const

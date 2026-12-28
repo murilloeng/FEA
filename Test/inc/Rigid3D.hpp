@@ -4,7 +4,14 @@ namespace test
 {
 	namespace rigid3D
 	{
-		void arm_bending(void);
-		void arm_torsion(void);
+		namespace static_nonlinear
+		{
+			void arm_bending(void);
+			void arm_torsion(void);
+		}
+		namespace dynamic_nonlinear
+		{
+			void spinning_pendulum(void);
+		}
 	}
 }
