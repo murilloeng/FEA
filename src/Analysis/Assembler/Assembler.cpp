@@ -20,6 +20,7 @@
 #include "FEA/inc/Mesh/Mesh.hpp"
 #include "FEA/inc/Mesh/Nodes/DOF.hpp"
 #include "FEA/inc/Mesh/Nodes/Node.hpp"
+#include "FEA/inc/Mesh/Joints/Joint.hpp"
 #include "FEA/inc/Mesh/Elements/Force.hpp"
 #include "FEA/inc/Mesh/Elements/Element.hpp"
 
@@ -192,6 +193,10 @@ namespace fea
 		{
 			//count
 			m_dof_local = 0;
+			for(const mesh::joints::Joint* joint : m_analysis->m_model->m_mesh->m_joints)
+			{
+				m_dof_local = std::max(std::size_t(m_dof_local), joint->m_dof_indexes.size());
+			}
 			for(const mesh::elements::Element* element : m_analysis->m_model->m_mesh->m_elements)
 			{
 				m_dof_local = std::max(std::size_t(m_dof_local), element->m_dof_indexes.size());
@@ -205,6 +210,11 @@ namespace fea
 		void Assembler::dof_triplet_count(void)
 		{
 			m_dof_triplet = 0;
+			for(const mesh::joints::Joint* joint : m_analysis->m_model->m_mesh->m_joints)
+			{
+				const uint32_t nd = joint->m_dof_indexes.size();
+				m_dof_triplet += nd * nd;
+			}
 			for(const mesh::elements::Element* element : m_analysis->m_model->m_mesh->m_elements)
 			{
 				const uint32_t nd = element->m_dof_indexes.size();
@@ -218,8 +228,21 @@ namespace fea
 		}
 		void Assembler::dof_triplet_apply(void)
 		{
-			//elements
+			//joints
 			uint32_t counter = 0;
+			for(const mesh::joints::Joint* joint : m_analysis->m_model->m_mesh->m_joints)
+			{
+				for(uint32_t dof_index_1 : joint->m_dof_indexes)
+				{
+					for(uint32_t dof_index_2 : joint->m_dof_indexes)
+					{
+						m_rows_triplet[counter] = dof_index_1;
+						m_cols_triplet[counter] = dof_index_2;
+						counter++;
+					}
+				}
+			}
+			//elements
 			for(const mesh::elements::Element* element : m_analysis->m_model->m_mesh->m_elements)
 			{
 				for(uint32_t dof_index_1 : element->m_dof_indexes)
@@ -269,6 +292,7 @@ namespace fea
 		void Assembler::assemble(void)
 		{
 			assemble_loads();
+			assemble_joints();
 			assemble_elements();
 			assemble_constraints();
 		}
@@ -307,6 +331,20 @@ namespace fea
 						if(m_request.m_V) V -= Vp * iv * lv * lt * nd;
 					}
 				}
+			}
+		}
+		void Assembler::assemble_joints(void)
+		{
+			double& U = m_analysis->solver()->m_U;
+			double* K = m_analysis->solver()->m_K;
+			double* fi = m_analysis->solver()->m_fi;
+			for(mesh::joints::Joint* joint : m_analysis->m_model->m_mesh->m_joints)
+			{
+				if(joint->m_dof_indexes.empty()) continue;
+				joint->compute(m_data);
+				if(m_request.m_U) U += m_data.m_U;
+				if(m_request.m_K) assemble_matrix(K, m_data.m_K, joint->m_dof_indexes);
+				if(m_request.m_f) assemble_vector(fi, m_data.m_f, joint->m_dof_indexes);
 			}
 		}
 		void Assembler::assemble_elements(void)

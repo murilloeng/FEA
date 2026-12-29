@@ -8,6 +8,7 @@
 #include "FEA/inc/Mesh/Mesh.hpp"
 #include "FEA/inc/Mesh/Nodes/DOF.hpp"
 #include "FEA/inc/Mesh/Nodes/Node.hpp"
+#include "FEA/inc/Mesh/Joints/Joint.hpp"
 #include "FEA/inc/Mesh/Elements/Force.hpp"
 
 #include "FEA/inc/Boundary/Boundary.hpp"
@@ -164,6 +165,7 @@ namespace fea
 					*node->m_rotation = math::ASO3(rotation.second).exp();
 				}
 			}
+			for(mesh::joints::Joint* joint : m_analysis->model()->mesh()->joints()) joint->start();
 		}
 		bool Solver::linear(void) const
 		{

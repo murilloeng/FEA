@@ -57,6 +57,7 @@ namespace fea
 			//assemble
 			void assemble(void);
 			void assemble_loads(void);
+			void assemble_joints(void);
 			void assemble_elements(void);
 			void assemble_constraints(void);
 			void assemble_forces(double*, bool);

@@ -244,6 +244,7 @@ namespace fea
 			memset(m_fi, 0, m_size * sizeof(double));
 			memset(m_fe, 0, m_size * sizeof(double));
 			m_analysis->assembler()->assemble_loads();
+			m_analysis->assembler()->assemble_joints();
 			m_analysis->assembler()->assemble_elements();
 			m_analysis->assembler()->assemble_constraints();
 		}

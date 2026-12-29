@@ -18,7 +18,7 @@ int main(void)
 	try
 	{
 		//test
-		test::revolute3D::dynamic_nonlinear::furuta_pendulum();
+		test::revolute3D::static_nonlinear::offset_hanger();
 	}
 	catch(const std::exception& exception)
 	{
