@@ -18,7 +18,7 @@ int main(void)
 	try
 	{
 		//test
-		test::revolute3D::static_nonlinear::offset_hanger();
+		test::rigid3D::dynamic_nonlinear::free_top();
 	}
 	catch(const std::exception& exception)
 	{

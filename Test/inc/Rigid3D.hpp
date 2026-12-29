@@ -11,6 +11,7 @@ namespace test
 		}
 		namespace dynamic_nonlinear
 		{
+			void free_top(void);
 			void spinning_pendulum(void);
 		}
 	}

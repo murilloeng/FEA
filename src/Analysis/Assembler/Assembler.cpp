@@ -335,15 +335,22 @@ namespace fea
 		}
 		void Assembler::assemble_joints(void)
 		{
+			double& T = m_analysis->solver()->m_T;
 			double& U = m_analysis->solver()->m_U;
 			double* K = m_analysis->solver()->m_K;
+			double* C = m_analysis->solver()->m_C;
+			double* M = m_analysis->solver()->m_M;
 			double* fi = m_analysis->solver()->m_fi;
 			for(mesh::joints::Joint* joint : m_analysis->m_model->m_mesh->m_joints)
 			{
 				if(joint->m_dof_indexes.empty()) continue;
+				m_data.reset();
 				joint->compute(m_data);
+				if(m_request.m_T) T += m_data.m_T;
 				if(m_request.m_U) U += m_data.m_U;
 				if(m_request.m_K) assemble_matrix(K, m_data.m_K, joint->m_dof_indexes);
+				if(m_request.m_C) assemble_matrix(C, m_data.m_C, joint->m_dof_indexes);
+				if(m_request.m_M) assemble_matrix(M, m_data.m_M, joint->m_dof_indexes);
 				if(m_request.m_f) assemble_vector(fi, m_data.m_f, joint->m_dof_indexes);
 			}
 		}
